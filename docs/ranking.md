@@ -1,0 +1,71 @@
+# How results are put in order
+
+The same rules hold for every site. There is no list of good or bad sites, and nobody can pay for a
+place. The numbers here are the ones in the code: if they differ, that is a bug.
+
+## 1. Which pages fit
+
+A page has to have every word of the search, somewhere. Small words such as "the" and "how" help
+but are not needed. If fewer than 20 pages have all words of a longer search, pages that miss up to
+a third of them follow after.
+
+Where a word stands decides how much it counts (BM25, times these factors):
+
+| Place | Factor |
+|---|---|
+| Title | 3 |
+| Texts of links from other sites | 2.5 |
+| Address | 1.6 |
+| Headings | 1.4 |
+| Description and text | 1 |
+
+Words that stand next to each other in the search count extra if they do so on the page.
+
+## 2. The standing of a page
+
+This is known before anybody searches: `(1 + 0.6 a + 0.5 v + 0.25 i) × q`
+
+| | What | How |
+|---|---|---|
+| a | Trust in the site | PageRank between sites. A thousand links from one site count once |
+| v | Votes for this page | How many other sites link to it, on a logarithmic scale up to 100 |
+| i | Importance inside its site | How many pages of its own site link to it, on the same kind of scale up to 200 |
+| q | Signs of a poor page | See below |
+
+| Sign | Factor |
+|---|---|
+| Fewer than 40 words | 0.6 |
+| Mostly links | 0.8 |
+| 2 or 3 ad and tracking scripts | 0.93 |
+| 4 or more ad and tracking scripts | 0.85 |
+| Three words make up 30% of the text | 0.4 |
+| Repeats itself in its title | 0.6 |
+| No title | 0.6 |
+
+## 3. A closer look at the best 300
+
+| What | Factor |
+|---|---|
+| The title is exactly the search | 1.6 |
+| All words are in the title | 1.2 |
+| Two or more other sites call the page by these words | 1.3 to 1.8 |
+| The front page of the site with this name | 1.2 to 3 |
+| Another page of that site | up to 1.2 |
+| In another language than the one you chose | 0.4 |
+
+## 4. Variety
+
+Every further page of the same site counts for 0.75 of the one before, so one site cannot fill the
+page. Pages with nearly the same text are shown once.
+
+## Checking it
+
+- **Why this result** under each result lists the factors that were used.
+- `clove-search find --why your words` does the same on the command line.
+- `clove-search measure` runs the searches in [quality/searches.txt](../quality/searches.txt) and says
+  how often a good page came first. Run it before and after every change to the ranking.
+
+## What does not count
+
+Who you are, where you are, what you searched for before, what other people click on, and whether a
+site shows ads of a certain company.
