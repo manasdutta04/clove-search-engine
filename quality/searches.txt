@@ -1,0 +1,86 @@
+# Searches, and the starts of addresses that answer them well. A $ means exactly this address.
+# Written from what a person would hope to find, not from what our ranking returns.
+#
+# Going to a site by its name
+wikipedia => en.wikipedia.org/wiki/Main_Page wikipedia.org$ en.wikipedia.org$ simple.wikipedia.org/wiki/Main_Page
+sqlite => sqlite.org$ sqlite.org/index.html
+python => python.org$
+rust => rust-lang.org$
+postgresql => postgresql.org$
+debian => debian.org$
+arch linux => archlinux.org$
+mozilla => mozilla.org$ mozilla.org/en-US
+nasa => nasa.gov$
+bbc news => bbc.com/news$ bbc.co.uk/news$
+the guardian => theguardian.com$ theguardian.com/international theguardian.com/us$ theguardian.com/uk$
+npr => npr.org$
+who => who.int$
+react => react.dev$
+docker => docker.com$
+kubernetes => kubernetes.io$ kubernetes.io/docs/home
+hacker news => news.ycombinator.com$
+xkcd => xkcd.com$
+lichess => lichess.org$
+blender => blender.org$
+libreoffice => libreoffice.org$
+eff => eff.org$
+khan academy => khanacademy.org$
+project gutenberg => gutenberg.org$
+internet archive => archive.org$
+tor project => torproject.org$
+ars technica => arstechnica.com$
+quanta magazine => quantamagazine.org$
+stanford encyclopedia of philosophy => plato.stanford.edu
+serious eats => seriouseats.com$
+numpy => numpy.org$
+pytorch => pytorch.org$
+go programming language => go.dev$
+vue => vuejs.org$
+nixos => nixos.org$
+# Programming
+python tutorial => docs.python.org/3/tutorial w3schools.com/python realpython.com
+python string methods => docs.python.org/3/library/stdtypes w3schools.com/python/python_ref_string w3schools.com/python/python_strings realpython.com
+rust book => doc.rust-lang.org/book
+rust hashmap => doc.rust-lang.org/std/collections doc.rust-lang.org/book/ch08 doc.rust-lang.org/beta/std/collections
+rust ownership => doc.rust-lang.org/book/ch04
+git rebase => git-scm.com/docs/git-rebase git-scm.com/book
+css grid => developer.mozilla.org css-tricks.com w3schools.com/css web.dev
+css flexbox guide => css-tricks.com developer.mozilla.org w3schools.com/css web.dev
+javascript promises => developer.mozilla.org javascript.info web.dev w3schools.com/js
+javascript array map => developer.mozilla.org w3schools.com/js
+sql join => w3schools.com/sql postgresql.org geeksforgeeks.org
+postgres create index => postgresql.org/docs
+react usestate => react.dev/reference/react/useState react.dev w3schools.com/react
+react hooks => react.dev w3schools.com/react
+docker compose => docs.docker.com/compose docs.docker.com
+kubernetes pods => kubernetes.io/docs/concepts/workloads/pods
+systemd arch wiki => wiki.archlinux.org/title/Systemd
+pandas dataframe => pandas.pydata.org w3schools.com/python/pandas realpython.com
+sqlite wal mode => sqlite.org/wal.html
+# Knowledge
+climate change => who.int/health-topics/climate-change ourworldindata.org en.wikipedia.org/wiki/Climate_change simple.wikipedia.org/wiki/Climate_change metoffice.gov.uk nasa.gov climate.nasa.gov science.nasa.gov un.org ipcc.ch noaa.gov climate.gov
+black holes => en.wikipedia.org/wiki/Black_hole simple.wikipedia.org/wiki/Black_hole nasa.gov science.nasa.gov space.com/ esa.int livescience.com/ quantamagazine.org
+photosynthesis => en.wikipedia.org/wiki/Photosynthesis simple.wikipedia.org/wiki/Photosynthesis britannica.com/science/photosynthesis
+albert einstein => en.wikipedia.org/wiki/Albert_Einstein simple.wikipedia.org/wiki/Albert_Einstein britannica.com/biography/Albert-Einstein
+world war 2 => en.wikipedia.org/wiki/World_War_II simple.wikipedia.org/wiki/World_War_II britannica.com/event/World-War-II
+roman empire => en.wikipedia.org/wiki/Roman_Empire simple.wikipedia.org/wiki/Roman_Empire worldhistory.org britannica.com
+prime number => en.wikipedia.org/wiki/Prime_number simple.wikipedia.org/wiki/Prime_number mathworld.wolfram.com/PrimeNumber.html britannica.com oeis.org
+free will philosophy => plato.stanford.edu/entries/freewill iep.utm.edu en.wikipedia.org/wiki/Free_will
+dna => en.wikipedia.org/wiki/DNA simple.wikipedia.org/wiki/DNA britannica.com/science/DNA
+earthquake => usgs.gov earthquake.usgs.gov en.wikipedia.org/wiki/Earthquake simple.wikipedia.org/wiki/Earthquake britannica.com
+what is dark matter => en.wikipedia.org/wiki/Dark_matter home.cern science.nasa.gov space.com quantamagazine.org britannica.com simple.wikipedia.org/wiki/Dark_matter
+# Health and food
+symptoms of diabetes => nhs.uk/conditions/ who.int mayoclinic.org cdc.gov medlineplus.gov my.clevelandclinic.org
+high blood pressure => nhs.uk/conditions/ mayoclinic.org cdc.gov medlineplus.gov my.clevelandclinic.org who.int
+migraine => nhs.uk/conditions/migraine mayoclinic.org medlineplus.gov my.clevelandclinic.org
+flu vaccine => cdc.gov nhs.uk who.int mayoclinic.org medlineplus.gov
+how to make bread => kingarthurbaking.com/ bbcgoodfood.com/ allrecipes.com/ simplyrecipes.com/ seriouseats.com/how-to-make-bread
+chocolate chip cookies => kingarthurbaking.com/ bbcgoodfood.com/ allrecipes.com/ simplyrecipes.com/ seriouseats.com/ budgetbytes.com loveandlemons.com recipetineats.com bonappetit.com
+butter chicken recipe => indianhealthyrecipes.com recipetineats.com bbcgoodfood.com allrecipes.com seriouseats.com simplyrecipes.com budgetbytes.com
+# Life
+inflation => investopedia.com/terms/i/inflation imf.org en.wikipedia.org/wiki/Inflation simple.wikipedia.org/wiki/Inflation worldbank.org
+compound interest => investopedia.com/terms/c/compoundinterest en.wikipedia.org/wiki/Compound_interest investor.gov
+yellowstone national park => nps.gov/yell en.wikipedia.org/wiki/Yellowstone_National_Park
+renew passport uk => gov.uk/
+how to tie a tie => wikihow.com/ 
+growing tomatoes => rhs.org.uk gardenersworld.com almanac.com
