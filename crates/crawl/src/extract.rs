@@ -51,6 +51,7 @@ macro_rules! selector {
 
 /// `robots_header` is the `X-Robots-Tag` header, or empty.
 pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extracted {
+    let html = shallow(html);
     let doc = Html::parse_document(html);
     let base = doc
         .select(selector!("base[href]"))
@@ -223,6 +224,39 @@ fn main_text(root: ElementRef) -> (String, f32) {
     (cut(&text.join("\n"), MAX_BODY), share)
 }
 
+/// Cuts a page off where its tags are nested absurdly deep. The time to read such a page grows
+/// with the square of its depth, so a hostile page could keep a worker busy for hours.
+fn shallow(html: &str) -> &str {
+    const DEEPEST: usize = 600;
+    // Tags that people often leave open, or that never close.
+    const OPEN: &[&[u8]] = &[
+        b"p", b"li", b"br", b"hr", b"img", b"input", b"meta", b"link", b"td", b"th", b"tr", b"dt", b"dd",
+        b"option", b"source", b"wbr", b"col", b"area", b"base", b"embed", b"param", b"track", b"path",
+        b"tbody", b"thead", b"use", b"circle", b"rect", b"line", b"polygon", b"stop", b"ellipse", b"image",
+    ];
+    let bytes = html.as_bytes();
+    let mut depth = 0usize;
+    for at in memchr::memchr_iter(b'<', bytes) {
+        let rest = &bytes[at + 1..];
+        let closing = rest.first() == Some(&b'/');
+        let name = &rest[usize::from(closing)..];
+        let length = name.iter().take(12).take_while(|b| b.is_ascii_alphanumeric()).count();
+        let name = &name[..length];
+        if name.is_empty() || OPEN.iter().any(|o| o.eq_ignore_ascii_case(name)) {
+            continue;
+        }
+        if closing {
+            depth = depth.saturating_sub(1);
+        } else {
+            depth += 1;
+            if depth > DEEPEST {
+                return &html[..at];
+            }
+        }
+    }
+    html
+}
+
 /// The date in structured data, found without reading all of it.
 fn json_date(html: &str) -> Option<i64> {
     let at = html.find("\"datePublished\"")? + 15;
@@ -347,8 +381,16 @@ mod tests {
     }
 
     #[test]
-    fn very_deep_pages_do_not_crash() {
-        let e = x(&format!("{}deep{}", "<div>".repeat(50_000), "</div>".repeat(50_000)));
-        assert!(e.page.body.contains("deep"));
+    fn very_deep_pages_do_not_crash_or_take_long() {
+        let started = std::time::Instant::now();
+        let e = x(&format!("<p>shallow</p>{}deep{}", "<div>".repeat(500_000), "</div>".repeat(500_000)));
+        assert!(e.page.body.contains("shallow"));
+        assert!(started.elapsed().as_secs() < 2);
+    }
+
+    #[test]
+    fn long_flat_pages_are_whole() {
+        let e = x(&format!("{}<div>the end</div>", "<div><p>a<li>b<br></div>".repeat(3000)));
+        assert!(e.page.body.ends_with("the end"));
     }
 }
