@@ -11,6 +11,7 @@ use crate::{
     snippet::{self, Marked},
     spelling::Speller,
     suggest::Suggester,
+    texts::Texts,
     tokens, twins,
     weights::Weights,
 };
@@ -44,6 +45,7 @@ pub struct Searcher {
     suggester: Suggester,
     pub stats: Stats,
     pub place: PathBuf,
+    texts: Texts,
     pub weights: Weights,
 }
 
@@ -90,7 +92,7 @@ struct Candidate {
     url: Url,
     title: String,
     description: String,
-    body: String,
+    text_at: u64,
     lang: String,
     published: Option<i64>,
     facts: Facts,
@@ -113,6 +115,7 @@ impl Searcher {
             speller: Speller::new(read_counts(&place.join("words.tsv"))?),
             suggester: Suggester::new(read_counts(&place.join("suggestions.tsv"))?),
             stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
+            texts: Texts::open(&place)?,
             place,
             weights: Weights::default(),
         })
@@ -170,7 +173,19 @@ impl Searcher {
             query.visible_words().iter().flat_map(|w| tokens::words(w)).filter(|w| !tokens::is_common(w)).collect();
         let start = wishes.page * PER_PAGE;
         let more = found.len() > start + PER_PAGE;
-        let hits = found.into_iter().skip(start).take(PER_PAGE).map(|c| c.show(&wanted)).collect();
+        let hits = found
+            .into_iter()
+            .skip(start)
+            .take(PER_PAGE)
+            .map(|c| {
+                // A result without its text is better than no results.
+                let text = self.texts.read(c.text_at).unwrap_or_else(|e| {
+                    tracing::error!("cannot read the text of a page: {e:#}");
+                    String::new()
+                });
+                c.show(&text, &wanted)
+            })
+            .collect();
         let spelling = self.spelling(query, total);
         Ok(Results { hits, total, more, spelling })
     }
@@ -322,7 +337,7 @@ impl Searcher {
                 url,
                 title: text(f.title),
                 description: text(f.description),
-                body: text(f.body),
+                text_at: doc.get_first(f.text_at).and_then(|v| v.as_u64()).unwrap_or(u64::MAX),
                 lang: text(f.lang),
                 published: doc.get_first(f.published).and_then(|v| v.as_i64()),
                 reasons: first_reasons(&facts, score / best),
@@ -432,13 +447,13 @@ impl Candidate {
         self.reasons.push((why.to_string(), by));
     }
 
-    fn show(self, wanted: &HashSet<String>) -> Hit {
+    fn show(self, text: &str, wanted: &HashSet<String>) -> Hit {
         let title = if self.title.trim().is_empty() { address::breadcrumb(&self.url) } else { self.title };
         Hit {
             crumbs: address::breadcrumb(&self.url),
             url: self.url.into(),
             title: snippet::mark(&title, wanted),
-            snippet: snippet::snippet(&self.body, &self.description, wanted),
+            snippet: snippet::snippet(text, &self.description, wanted),
             published: self.published,
             lang: self.lang,
             trackers: self.facts.trackers,

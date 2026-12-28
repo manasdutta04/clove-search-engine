@@ -428,6 +428,7 @@ dependencies = [
  "anyhow",
  "clove-core",
  "clove-crawl",
+ "flate2",
  "serde",
  "serde_json",
  "tantivy",

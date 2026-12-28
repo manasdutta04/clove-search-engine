@@ -7,6 +7,7 @@ pub mod search;
 pub mod snippet;
 pub mod spelling;
 pub mod suggest;
+pub mod texts;
 pub mod tokens;
 pub mod twins;
 pub mod weights;

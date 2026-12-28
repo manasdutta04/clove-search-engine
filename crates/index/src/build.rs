@@ -3,7 +3,7 @@
 //! The first pass over the pages gathers what can only be known from all of them together: links,
 //! link texts, copies and words. The second pass writes the index.
 
-use crate::{facts::Facts, graph::Graph, quality, schema, suggest, tokens, twins};
+use crate::{facts::Facts, graph::Graph, quality, schema, suggest, texts, tokens, twins};
 use anyhow::{Context, Result, bail};
 use clove_core::{address, page::Page};
 use clove_crawl::store;
@@ -80,13 +80,14 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
     let place = folder.join(&name);
     fs::create_dir_all(&place).with_context(|| format!("cannot make {}", place.display()))?;
 
-    let (schema, _) = schema::schema();
+    let (schema, fields) = schema::schema();
     let index = Index::create_in_dir(&place, schema)?;
     schema::register(&index);
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(8);
     let mut writer = index.writer_with_num_threads(threads, 60_000_000 * threads)?;
     let suggestions: Mutex<HashMap<String, u32>> = Mutex::default();
     let count = AtomicUsize::new(0);
+    let texts = texts::Writer::create(&place)?;
     each_file(&files, |number, file| {
         for (line, page) in store::read(file)?.enumerate() {
             let Some(url) = address::clean(&page.url) else { continue };
@@ -94,7 +95,8 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
             if !gathered.is_newest(key, number, line) || copies.contains(&key) {
                 continue;
             }
-            let (document, facts) = document(&page, &url, key, &gathered, &authority);
+            let (mut document, facts) = document(&page, &url, key, &gathered, &authority);
+            document.add_u64(fields.text_at, texts.add(&page.body)?);
             if let Some(text) = suggest::usable(suggest::title_name(&page.title)).filter(|_| !quality::adult(&page)) {
                 let weight = 1 + facts.votes * 10 + facts.inside.min(10) + (facts.authority * 20.0) as u32;
                 let mut all = suggestions.lock().unwrap_or_else(|e| e.into_inner());
@@ -108,6 +110,7 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
     })?;
     writer.commit()?;
     writer.wait_merging_threads()?;
+    texts.finish()?;
 
     let mut suggestions = suggestions.into_inner().unwrap_or_else(|e| e.into_inner());
     // A text that several sites use for a link is something people know by that name.

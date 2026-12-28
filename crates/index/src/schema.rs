@@ -30,6 +30,8 @@ pub struct Fields {
     pub facts: Field,
     /// One number from those facts, for the first choice of pages.
     pub standing: Field,
+    /// Where the text of the page is, for `texts::Texts`.
+    pub text_at: Field,
 }
 
 pub fn schema() -> (Schema, Fields) {
@@ -47,13 +49,14 @@ pub fn schema() -> (Schema, Fields) {
         anchors: b.add_text_field("anchors", words.clone()),
         url_words: b.add_text_field("url_words", words.clone()),
         description: b.add_text_field("description", words.clone() | STORED),
-        body: b.add_text_field("body", words | STORED),
+        body: b.add_text_field("body", words),
         names: b.add_text_field("names", STRING),
         lang: b.add_text_field("lang", STRING | STORED),
         adult: b.add_bool_field("adult", INDEXED),
         published: b.add_i64_field("published", INDEXED | FAST | STORED),
         facts: b.add_text_field("facts", STORED),
         standing: b.add_f64_field("standing", FAST),
+        text_at: b.add_u64_field("text_at", STORED),
     };
     (b.build(), fields)
 }
