@@ -3,6 +3,7 @@ pub mod facts;
 pub mod graph;
 pub mod quality;
 pub mod schema;
+pub mod search;
 pub mod snippet;
 pub mod spelling;
 pub mod suggest;

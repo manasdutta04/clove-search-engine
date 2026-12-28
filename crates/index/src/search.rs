@@ -1,0 +1,389 @@
+//! Answers a search.
+//!
+//! First the index chooses a few hundred pages by their words and their standing. Then those are
+//! put in order with rules that would be too slow for all pages. Every rule that changes the
+//! place of a page is written down in its result, so that people can see why it is there.
+
+use crate::{
+    build::Stats, facts::Facts, schema::{self, Fields}, snippet::{self, Marked}, spelling::Speller, suggest::Suggester,
+    tokens, twins,
+};
+use anyhow::{Context, Result};
+use clove_core::{address, query::Query};
+use std::{collections::{HashMap, HashSet}, fs, ops::Bound, path::{Path, PathBuf}};
+use tantivy::{
+    DocId, Index, IndexReader, Score, SegmentReader, TantivyDocument, Term,
+    collector::{Count, TopDocs},
+    query::{BooleanQuery, BoostQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup, RangeQuery, TermQuery},
+    schema::{Field, IndexRecordOption, Value},
+};
+use url::Url;
+
+/// Pages that are looked at closely.
+const CANDIDATES: usize = 300;
+pub const PER_PAGE: usize = 10;
+
+pub struct Searcher {
+    reader: IndexReader,
+    fields: Fields,
+    speller: Speller,
+    suggester: Suggester,
+    pub stats: Stats,
+    pub place: PathBuf,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Safe {
+    #[default]
+    On,
+    Off,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Wishes {
+    /// The first page is 0.
+    pub page: usize,
+    pub safe: Safe,
+    /// Pages in this language come first.
+    pub lang: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Hit {
+    pub url: String,
+    pub crumbs: String,
+    pub title: Marked,
+    pub snippet: Marked,
+    pub published: Option<i64>,
+    pub lang: String,
+    pub trackers: u32,
+    pub score: f32,
+    /// What helped or hurt this page, and by which factor.
+    pub reasons: Vec<(String, f32)>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Results {
+    pub hits: Vec<Hit>,
+    /// Pages in the index that fit.
+    pub total: usize,
+    pub more: bool,
+    pub spelling: Option<String>,
+}
+
+struct Candidate {
+    url: Url,
+    title: String,
+    description: String,
+    body: String,
+    lang: String,
+    published: Option<i64>,
+    facts: Facts,
+    score: f32,
+    reasons: Vec<(String, f32)>,
+}
+
+impl Searcher {
+    /// Opens the current index in the folder.
+    pub fn open(folder: &Path) -> Result<Searcher> {
+        let name = fs::read_to_string(folder.join("current")).with_context(|| format!("there is no index in {}", folder.display()))?;
+        let place = folder.join(name.trim());
+        let index = Index::open_in_dir(&place)?;
+        schema::register(&index);
+        let (_, fields) = schema::schema();
+        Ok(Searcher {
+            reader: index.reader()?,
+            fields,
+            speller: Speller::new(read_counts(&place.join("words.tsv"))?),
+            suggester: Suggester::new(read_counts(&place.join("suggestions.tsv"))?),
+            stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
+            place,
+        })
+    }
+
+    /// Whether a newer index is ready.
+    pub fn is_old(&self, folder: &Path) -> bool {
+        fs::read_to_string(folder.join("current")).is_ok_and(|n| folder.join(n.trim()) != self.place)
+    }
+
+    pub fn suggest(&self, typed: &str, most: usize) -> Vec<&str> {
+        self.suggester.complete(typed, most)
+    }
+
+    pub fn search(&self, query: &Query, wishes: &Wishes) -> Result<Results> {
+        if query.is_empty() {
+            return Ok(Results::default());
+        }
+        let words: Vec<String> = query.words.iter().flat_map(|w| tokens::words(w)).collect();
+        let (mut found, total) = self.candidates(query, &words, wishes, false)?;
+        self.order(&mut found, query, &words, wishes);
+        // Too few pages have every word. Pages that miss one or two come after them.
+        let needed = words.iter().filter(|w| !tokens::is_common(w)).count();
+        if found.len() < PER_PAGE * 2 && needed >= 3 {
+            let (mut loose, _) = self.candidates(query, &words, wishes, true)?;
+            let known: HashSet<String> = found.iter().map(|c| c.url.to_string()).collect();
+            loose.retain(|c| !known.contains(c.url.as_str()));
+            for c in &mut loose {
+                c.reasons.push(("not all words are on the page".into(), 1.0));
+            }
+            self.order(&mut loose, query, &words, wishes);
+            found.extend(loose);
+        }
+        let total = total.max(found.len());
+        let found = if query.sites.is_empty() { mix(found) } else { found };
+
+        let wanted: HashSet<String> =
+            query.visible_words().iter().flat_map(|w| tokens::words(w)).filter(|w| !tokens::is_common(w)).collect();
+        let start = wishes.page * PER_PAGE;
+        let more = found.len() > start + PER_PAGE;
+        let hits = found.into_iter().skip(start).take(PER_PAGE).map(|c| c.show(&wanted)).collect();
+        let spelling = self.spelling(query, total);
+        Ok(Results { hits, total, more, spelling })
+    }
+
+    fn spelling(&self, query: &Query, total: usize) -> Option<String> {
+        // Someone who uses filters or quotes means what they wrote.
+        let plain = query.phrases.is_empty() && query.sites.is_empty() && query.without.is_empty() && query.in_title.is_empty();
+        if !plain || total > 2000 {
+            return None;
+        }
+        self.speller.correct_all(&query.words.join(" "))
+    }
+
+    fn word(&self, field: Field, word: &str) -> Box<dyn Lookup> {
+        Box::new(TermQuery::new(Term::from_field_text(field, word), IndexRecordOption::WithFreqs))
+    }
+
+    /// A page has the word if any part of it does. The best part counts, and the others a little.
+    fn anywhere(&self, word: &str) -> Box<dyn Lookup> {
+        let f = &self.fields;
+        let parts = [(f.title, 3.0), (f.anchors, 2.5), (f.headings, 1.4), (f.url_words, 1.6), (f.description, 1.0), (f.body, 1.0)];
+        let parts = parts.into_iter().map(|(field, boost)| Box::new(BoostQuery::new(self.word(field, word), boost)) as Box<dyn Lookup>);
+        Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), 0.25))
+    }
+
+    /// Words next to each other, in one of the fields.
+    fn together(&self, words: &[String], fields: &[(Field, f32)], slop: u32) -> Option<Box<dyn Lookup>> {
+        if words.is_empty() {
+            return None;
+        }
+        let parts = fields.iter().map(|(field, boost)| -> Box<dyn Lookup> {
+            if let [one] = words {
+                return Box::new(BoostQuery::new(self.word(*field, one), *boost));
+            }
+            let terms = words.iter().enumerate().map(|(i, w)| (i, Term::from_field_text(*field, w))).collect();
+            Box::new(BoostQuery::new(Box::new(PhraseQuery::new_with_offset_and_slop(terms, slop)), *boost))
+        });
+        Some(Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), 0.2)))
+    }
+
+    fn lookup(&self, query: &Query, words: &[String], wishes: &Wishes, loose: bool) -> BooleanQuery {
+        let f = &self.fields;
+        let text_fields = [(f.title, 3.0), (f.headings, 1.4), (f.anchors, 2.0), (f.description, 1.0), (f.body, 1.0)];
+        let mut all: Vec<(Occur, Box<dyn Lookup>)> = Vec::new();
+
+        // If there are only common words, as in "the who", they are what is meant.
+        let only_common = words.iter().all(|w| tokens::is_common(w));
+        let mut needed: Vec<(Occur, Box<dyn Lookup>)> = Vec::new();
+        for word in words {
+            if only_common || !tokens::is_common(word) {
+                needed.push((if loose { Occur::Should } else { Occur::Must }, self.anywhere(word)));
+            } else {
+                all.push((Occur::Should, Box::new(BoostQuery::new(self.anywhere(word), 0.2))));
+            }
+        }
+        if !needed.is_empty() {
+            let n = needed.len();
+            let group = if loose {
+                BooleanQuery::with_minimum_required_clauses(needed, n - (n / 3).max(1))
+            } else {
+                BooleanQuery::new(needed)
+            };
+            all.push((Occur::Must, Box::new(group)));
+        }
+        // Words that stand together on the page as they do in the search.
+        for pair in words.windows(2) {
+            let near = self.together(pair, &[(f.title, 1.5), (f.anchors, 1.0), (f.body, 0.6)], 1);
+            all.extend(near.map(|q| (Occur::Should, q)));
+        }
+        for phrase in &query.phrases {
+            all.extend(self.together(&tokens::words(phrase), &text_fields, 0).map(|q| (Occur::Must, q)));
+        }
+        for text in &query.in_title {
+            all.extend(self.together(&tokens::words(text), &[(f.title, 3.0)], 0).map(|q| (Occur::Must, q)));
+        }
+        for text in &query.in_url {
+            all.extend(self.together(&tokens::words(text), &[(f.url_words, 1.0)], 0).map(|q| (Occur::Must, q)));
+        }
+        for text in query.without.iter().chain(&query.without_phrases) {
+            all.extend(self.together(&tokens::words(text), &text_fields, 0).map(|q| (Occur::MustNot, q)));
+        }
+        if !query.sites.is_empty() {
+            let sites = query.sites.iter().map(|s| (Occur::Should, self.word(f.sites, s))).collect();
+            all.push((Occur::Must, Box::new(BoostQuery::new(Box::new(BooleanQuery::new(sites)), 0.01))));
+        }
+        for site in &query.without_sites {
+            all.push((Occur::MustNot, self.word(f.sites, site)));
+        }
+        if let Some(lang) = &query.lang {
+            all.push((Occur::Must, Box::new(BoostQuery::new(self.word(f.lang, lang), 0.01))));
+        }
+        if query.after.is_some() || query.before.is_some() {
+            let day = |d: i64| Term::from_field_i64(f.published, d);
+            let from = query.after.map_or(Bound::Unbounded, |d| Bound::Included(day(d)));
+            let to = query.before.map_or(Bound::Unbounded, |d| Bound::Excluded(day(d)));
+            all.push((Occur::Must, Box::new(BoostQuery::new(Box::new(RangeQuery::new(from, to)), 0.01))));
+        }
+        if wishes.safe == Safe::On {
+            let adult = TermQuery::new(Term::from_field_bool(f.adult, true), IndexRecordOption::Basic);
+            all.push((Occur::MustNot, Box::new(adult)));
+        }
+        BooleanQuery::new(all)
+    }
+
+    fn candidates(&self, query: &Query, words: &[String], wishes: &Wishes, loose: bool) -> Result<(Vec<Candidate>, usize)> {
+        let searcher = self.reader.searcher();
+        let lookup = self.lookup(query, words, wishes, loose);
+        let top = TopDocs::with_limit(CANDIDATES).tweak_score(|segment: &SegmentReader| {
+            let standing = segment.fast_fields().f64("standing").ok().map(|c| c.first_or_default_col(1.0));
+            move |doc: DocId, score: Score| score * standing.as_ref().map_or(1.0, |s| s.get_val(doc) as Score)
+        });
+        let (top, total) = searcher.search(&lookup, &(top, Count))?;
+        let f = &self.fields;
+        let best = top.first().map_or(1.0, |t| t.0).max(f32::MIN_POSITIVE);
+        let mut out = Vec::with_capacity(top.len());
+        for (score, address) in top {
+            let doc: TantivyDocument = searcher.doc(address)?;
+            let text = |field: Field| doc.get_first(field).and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let Ok(url) = Url::parse(&text(f.url)) else { continue };
+            let facts: Facts = serde_json::from_str(&text(f.facts)).unwrap_or_default();
+            out.push(Candidate {
+                url,
+                title: text(f.title),
+                description: text(f.description),
+                body: text(f.body),
+                lang: text(f.lang),
+                published: doc.get_first(f.published).and_then(|v| v.as_i64()),
+                reasons: first_reasons(&facts, score / best),
+                facts,
+                score: score / best,
+            });
+        }
+        Ok((out, total))
+    }
+
+    fn order(&self, found: &mut [Candidate], query: &Query, words: &[String], wishes: &Wishes) {
+        let mut wanted: Vec<String> = words.to_vec();
+        wanted.extend(query.phrases.iter().flat_map(|p| tokens::words(p)));
+        let meaning: Vec<&String> = wanted.iter().filter(|w| !tokens::is_common(w)).collect();
+        let joined = wanted.concat();
+        for c in found.iter_mut() {
+            let title = tokens::words(crate::suggest::title_name(&c.title));
+            let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();
+            if !wanted.is_empty() && title == wanted {
+                c.factor(1.35, "its title is exactly the search");
+            } else if !meaning.is_empty() && meaning.iter().all(|w| whole_title.contains(*w)) {
+                c.factor(1.15, "all words are in its title");
+            }
+            if is_name_of(&c.url, &joined) && !joined.is_empty() {
+                // Someone who types the name of a site nearly always wants to go there.
+                let trust = 1.0 + 1.5 * c.facts.authority;
+                if c.facts.home {
+                    c.factor(1.2 * trust, "the front page of the site with this name");
+                } else {
+                    c.factor(1.0 + 0.2 * c.facts.authority, "on the site with this name");
+                }
+            }
+            if let Some(lang) = &wishes.lang
+                && !c.lang.is_empty()
+                && c.lang != *lang
+            {
+                c.factor(0.4, "in another language than you chose");
+            }
+        }
+        found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
+    }
+}
+
+/// Reasons that were already part of the first choice.
+fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {
+    let mut out = vec![("how well its words fit, with its standing".to_string(), text)];
+    if facts.votes > 0 {
+        let noun = if facts.votes == 1 { "site links" } else { "sites link" };
+        out.push((format!("{} other {noun} to this page", facts.votes), 1.0 + 0.5 * facts.vote_share()));
+    }
+    if facts.authority >= 0.05 {
+        out.push(("other sites link to this site".into(), 1.0 + 0.6 * facts.authority));
+    }
+    if facts.quality < 1.0 {
+        out.push((facts.faults.join(", "), facts.quality));
+    }
+    out
+}
+
+/// `github` is the name of `github.com` and `docs.github.com`; `new york times` of
+/// `newyorktimes.com`.
+fn is_name_of(url: &Url, joined: &str) -> bool {
+    let host = url.host_str().unwrap_or("");
+    let site = address::site(host);
+    let label = site.split('.').next().unwrap_or("");
+    tokens::normal(&label.replace('-', "")) == joined || tokens::normal(label) == joined || site.replace('.', "") == joined
+}
+
+/// Puts different sites near the top and leaves out near copies. The third page of one site has
+/// to be clearly better than the first page of another.
+fn mix(found: Vec<Candidate>) -> Vec<Candidate> {
+    let mut left: Vec<Option<Candidate>> = found.into_iter().map(Some).collect();
+    let mut taken: HashMap<String, i32> = HashMap::new();
+    let mut prints: Vec<u64> = Vec::new();
+    let mut out: Vec<Candidate> = Vec::new();
+    loop {
+        let mut best: Option<(usize, f32)> = None;
+        for (i, c) in left.iter().enumerate() {
+            let Some(c) = c else { continue };
+            // The list is sorted, so nothing further down can win any more.
+            if best.is_some_and(|(_, s)| c.score <= s) {
+                break;
+            }
+            let count = taken.get(address::site(c.url.host_str().unwrap_or(""))).copied().unwrap_or(0);
+            let score = c.score * 0.75f32.powi(count);
+            if best.is_none_or(|(_, s)| score > s) {
+                best = Some((i, score));
+            }
+        }
+        let Some(c) = best.and_then(|(i, _)| left[i].take()) else { return out };
+        if prints.iter().any(|p| twins::are_twins(*p, c.facts.print)) {
+            continue;
+        }
+        prints.push(c.facts.print);
+        *taken.entry(address::site(c.url.host_str().unwrap_or("")).to_string()).or_default() += 1;
+        out.push(c);
+    }
+}
+
+impl Candidate {
+    fn factor(&mut self, by: f32, why: &str) {
+        self.score *= by;
+        self.reasons.push((why.to_string(), by));
+    }
+
+    fn show(self, wanted: &HashSet<String>) -> Hit {
+        let title = if self.title.trim().is_empty() { address::breadcrumb(&self.url) } else { self.title };
+        Hit {
+            crumbs: address::breadcrumb(&self.url),
+            url: self.url.into(),
+            title: snippet::mark(&title, wanted),
+            snippet: snippet::snippet(&self.body, &self.description, wanted),
+            published: self.published,
+            lang: self.lang,
+            trackers: self.facts.trackers,
+            score: self.score,
+            reasons: self.reasons,
+        }
+    }
+}
+
+fn read_counts(path: &Path) -> Result<Vec<(String, u32)>> {
+    let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
+    Ok(text.lines().filter_map(|l| l.rsplit_once('\t')).filter_map(|(t, n)| Some((t.to_string(), n.parse().ok()?))).collect())
+}

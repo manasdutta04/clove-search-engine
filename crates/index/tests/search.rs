@@ -1,0 +1,172 @@
+//! Builds a small index and searches it.
+
+use clove_core::{day, page::{Link, Page, Signals}, query::Query};
+use clove_crawl::store::Store;
+use clove_index::{build, search::{Results, Safe, Searcher, Wishes}};
+use std::sync::LazyLock;
+
+fn page(url: &str, title: &str, body: &str, links: &[(&str, &str)]) -> Page {
+    // Every page gets words of its own, so that they do not count as copies.
+    let own: String = (0..60).map(|n| format!("w{}x{n} ", url.bytes().map(u32::from).sum::<u32>())).collect();
+    Page {
+        url: url.into(),
+        title: title.into(),
+        body: format!("{body}\n{own}"),
+        lang: "en".into(),
+        fetched: 1,
+        links: links.iter().map(|(u, t)| Link { url: u.to_string(), text: t.to_string(), nofollow: false }).collect(),
+        ..Page::default()
+    }
+}
+
+struct Built {
+    _dir: tempfile::TempDir,
+    searcher: Searcher,
+}
+
+static INDEX: LazyLock<Built> = LazyLock::new(|| {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let mut pages = vec![
+        page("https://github.com/", "Build software together", "Millions of developers.", &[]),
+        page("https://github.com/features", "Features of GitHub", "GitHub github github github.", &[]),
+        page("https://blog.example.net/about-github", "About GitHub, why GitHub is github", "github github github github", &[("https://github.com/", "code host")]),
+        page("https://spice.org/clove", "Clove - Spice Encyclopedia", "The clove tree grows in Indonesia. Cloves are flower buds.", &[]),
+        page("https://garden.org/trees", "Trees of the garden", "Oak, clove and many a tree. The tree on the left is an oak.", &[("https://spice.org/clove", "clove")]),
+        page("https://news.org/old", "Spice trade report", "A report about the spice trade and nutmeg.", &[]),
+        page("https://news.org/new", "Spice trade report update", "A new report about the spice trade and nutmeg prices.", &[]),
+        page("https://adult.example.com/", "Nutmeg pictures", "nutmeg nutmeg", &[]),
+        page("https://de.example.org/nelke", "Die Nelke", "Die Nelke ist eine Blume im Garten und nutmeg.", &[]),
+        page("https://cpp.org/", "C++ reference", "A reference for C++ templates.", &[]),
+        page("https://c.org/", "C reference", "A reference for the C language.", &[]),
+    ];
+    pages[5].published = day::parse_day("2020-01-01");
+    pages[6].published = day::parse_day("2024-06-01");
+    pages[7].signals = Signals { adult: true, ..Signals::default() };
+    pages[8].lang = "de".into();
+    for n in 0..12 {
+        pages.push(page(&format!("https://many.com/{n}"), &format!("Saffron part {n}"), "All about saffron. saffron saffron", &[("https://github.com/", "GitHub")]));
+        pages.push(page(&format!("https://fan{n}.com/"), "A fan page", "I like code and python tutorial pages.", &[("https://github.com/", "GitHub"), ("https://spice.org/clove", "Clove")]));
+    }
+    pages.push(page("https://few.org/saffron", "Growing saffron", "How to grow saffron at home.", &[]));
+    // The same text on two sites. The better known one stays.
+    let long: String = (0..200).map(|n| format!("cardamom{n} text ")).collect();
+    for url in ["https://spice.org/cardamom", "https://copycat.biz/cardamom"] {
+        let mut p = page(url, "Cardamom guide", "", &[]);
+        p.body = long.clone();
+        pages.push(p);
+    }
+    // An older copy of a page, stored last.
+    let mut old = page("http://www.spice.org/clove/", "Old title nobody wants", "outdated", &[]);
+    old.fetched = 0;
+    pages.push(old);
+    pages.iter().for_each(|p| store.add(p).unwrap());
+    store.close().unwrap();
+    build::build(&dir.path().join("pages"), &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    Built { _dir: dir, searcher }
+});
+
+fn find(search: &str, wishes: &Wishes) -> Results {
+    INDEX.searcher.search(&Query::parse(search), wishes).unwrap()
+}
+
+fn urls(search: &str) -> Vec<String> {
+    find(search, &Wishes::default()).hits.into_iter().map(|h| h.url).collect()
+}
+
+#[test]
+fn the_name_of_a_site_leads_to_its_front_page() {
+    assert_eq!(urls("github")[0], "https://github.com/");
+}
+
+#[test]
+fn an_exact_title_with_votes_wins() {
+    assert_eq!(urls("clove")[0], "https://spice.org/clove");
+    assert_eq!(urls("cloves tree")[0], "https://spice.org/clove");
+}
+
+#[test]
+fn only_the_newest_copy_of_a_page_is_there() {
+    assert!(urls("outdated").is_empty());
+}
+
+#[test]
+fn the_same_text_is_shown_once() {
+    assert_eq!(urls("cardamom guide"), ["https://spice.org/cardamom"]);
+}
+
+#[test]
+fn filters_work() {
+    assert_eq!(urls("spice trade after:2023"), ["https://news.org/new"]);
+    assert_eq!(urls("spice trade before:2023"), ["https://news.org/old"]);
+    assert_eq!(urls("github site:example.net"), ["https://blog.example.net/about-github"]);
+    assert!(!urls("github -site:github.com").iter().any(|u| u.contains("//github.com")));
+    assert_eq!(urls("\"spice trade report update\""), ["https://news.org/new"]);
+    assert_eq!(urls("spice trade -update"), ["https://news.org/old"]);
+    assert_eq!(urls("nutmeg lang:de"), ["https://de.example.org/nelke"]);
+    assert_eq!(urls("intitle:cardamom"), ["https://spice.org/cardamom"]);
+    assert_eq!(urls("site:cpp.org"), ["https://cpp.org/"]);
+}
+
+#[test]
+fn names_with_signs_are_names() {
+    assert_eq!(urls("c++ reference"), ["https://cpp.org/"]);
+    assert_eq!(urls("c reference")[0], "https://c.org/");
+}
+
+#[test]
+fn safe_search() {
+    let shown = |safe| find("nutmeg", &Wishes { safe, ..Wishes::default() }).hits.iter().any(|h| h.url.contains("adult"));
+    assert!(!shown(Safe::On) && shown(Safe::Off));
+}
+
+#[test]
+fn one_site_does_not_fill_the_page() {
+    let found = urls("saffron");
+    assert!(found.iter().take(3).any(|u| u.contains("few.org")), "{found:?}");
+}
+
+#[test]
+fn pages_follow_each_other_without_repeats() {
+    let first = find("saffron", &Wishes::default());
+    let second = find("saffron", &Wishes { page: 1, ..Wishes::default() });
+    assert!(first.more && !second.more);
+    assert_eq!((first.total, first.hits.len(), second.hits.len()), (13, 10, 3));
+    assert!(second.hits.iter().all(|h| first.hits.iter().all(|g| g.url != h.url)));
+    assert!(find("saffron", &Wishes { page: 9999, ..Wishes::default() }).hits.is_empty());
+}
+
+#[test]
+fn a_page_may_miss_one_word_of_many() {
+    assert_eq!(urls("clove tree grows indonesia zanzibar")[0], "https://spice.org/clove");
+    assert!(urls("clove zanzibar").is_empty());
+}
+
+#[test]
+fn the_chosen_language_comes_first() {
+    let found = find("nutmeg", &Wishes { lang: Some("de".into()), ..Wishes::default() });
+    assert_eq!(found.hits[0].lang, "de");
+}
+
+#[test]
+fn spelling_and_suggestions() {
+    assert_eq!(find("pyhton tutorial", &Wishes::default()).spelling.as_deref(), Some("python tutorial"));
+    assert_eq!(find("\"pyhton\"", &Wishes::default()).spelling, None);
+    assert_eq!(INDEX.searcher.suggest("clo", 5)[0], "clove");
+    assert!(!INDEX.searcher.suggest("nutmeg", 5).contains(&"nutmeg pictures"));
+}
+
+#[test]
+fn results_say_why() {
+    let hit = &find("github", &Wishes::default()).hits[0];
+    assert!(hit.reasons.iter().any(|r| r.0.contains("front page")), "{:?}", hit.reasons);
+    assert!(hit.reasons.iter().any(|r| r.0.starts_with("14 other sites") || r.0.contains("other sites link to this page")));
+}
+
+#[test]
+fn strange_searches_are_harmless() {
+    for s in ["", " ", "-", "\"", "-x", "\"\"", "site:", "::::", "🦀", "a", "the", "(((", "AND OR NOT", "title:x", "\u{0}", "é", "日本"] {
+        find(s, &Wishes::default());
+    }
+}
