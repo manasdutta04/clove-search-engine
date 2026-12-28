@@ -177,12 +177,13 @@ pub fn add(s: &Settings, base: &str) -> Html {
             p { code.address { (address) } }
             h2 { "Clove, Chrome, Brave, Edge, Vivaldi and Opera" }
             ol {
-                li { "Open the settings and look for " b { "Search engine" } ", then " b { "Manage search engines" } "." }
-                li { "Under " b { "Site search" } ", choose " b { "Add" } "." }
-                li { "Write " code { "Clove Search" } " as the name, " code { "@clove" } " as the shortcut, and paste the address." }
-                li { "Open the menu beside the new entry and choose " b { "Make default" } "." }
-            }
-            h2 { "Firefox" }
+                li { "Search for something here once. Your browser then knows Clove Search." }
+            li { "Open the settings, then " b { "Search engine" } ", then " b { "Manage search engines and site search" } "." }
+            li { "Find " b { "Clove Search" } " under " b { "Inactive shortcuts" } " and choose " b { "Activate" } "." }
+            li { "Open the menu beside it and choose " b { "Make default" } "." }
+        }
+        p { "If it is not in the list, choose " b { "Add" } " and paste the address from above." }
+        h2 { "Firefox" }
             ol {
                 li { "Click in the address bar while this page is open." }
                 li { "Choose " b { "Add Clove Search" } " in the list below the address bar, or right-click the address bar." }
