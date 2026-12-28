@@ -60,6 +60,9 @@ static INDEX: LazyLock<Built> = LazyLock::new(|| {
     let mut old = page("http://www.spice.org/clove/", "Old title nobody wants", "outdated", &[]);
     old.fetched = 0;
     pages.push(old);
+    // A page that was deleted later.
+    pages.push(page("https://news.org/gone", "Vanished story", "vanishedword", &[]));
+    pages.push(Page { url: "https://news.org/gone".into(), fetched: 9, gone: true, ..Page::default() });
     pages.iter().for_each(|p| store.add(p).unwrap());
     store.close().unwrap();
     build::build(&dir.path().join("pages"), &dir.path().join("index")).unwrap();
@@ -89,6 +92,7 @@ fn an_exact_title_with_votes_wins() {
 #[test]
 fn only_the_newest_copy_of_a_page_is_there() {
     assert!(urls("outdated").is_empty());
+    assert!(urls("vanishedword").is_empty());
 }
 
 #[test]

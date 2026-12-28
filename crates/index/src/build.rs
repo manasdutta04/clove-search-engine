@@ -85,12 +85,12 @@ pub fn build(pages: &Path, folder: &Path) -> Result<Stats> {
             let Some(url) = address::clean(&page.url) else { continue };
             let key = hash(&address::same_page_key(&url));
             let newest = gathered.places.get(&key).is_some_and(|p| (p.file, p.line) == (number, line as u32));
-            if !newest || copies.contains(&key) {
+            if !newest || page.gone || copies.contains(&key) {
                 continue;
             }
             let (document, facts) = document(&page, &url, key, &gathered, &authority);
             if let Some(text) = suggest::usable(suggest::title_name(&page.title)).filter(|_| !quality::adult(&page)) {
-                let weight = 1 + facts.votes * 5 + facts.inside + (facts.authority * 20.0) as u32;
+                let weight = 1 + facts.votes * 10 + facts.inside.min(10) + (facts.authority * 20.0) as u32;
                 let mut all = suggestions.lock().unwrap_or_else(|e| e.into_inner());
                 let entry = all.entry(text).or_default();
                 *entry = (*entry).max(weight);
@@ -114,7 +114,7 @@ pub fn build(pages: &Path, folder: &Path) -> Result<Stats> {
             *by_text.entry(text).or_default() += 1;
         }
         for (text, sites) in by_text.into_iter().filter(|(_, n)| *n >= 2) {
-            *suggestions.entry(text).or_default() += sites * 5;
+            *suggestions.entry(text).or_default() += sites * 10;
         }
     }
     write_counts(&place.join("suggestions.tsv"), suggestions)?;

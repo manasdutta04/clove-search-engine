@@ -305,9 +305,9 @@ impl Searcher {
             let title = tokens::words(crate::suggest::title_name(&c.title));
             let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();
             if !wanted.is_empty() && title == wanted {
-                c.factor(1.35, "its title is exactly the search");
+                c.factor(1.6, "its title is exactly the search");
             } else if !meaning.is_empty() && meaning.iter().all(|w| whole_title.contains(*w)) {
-                c.factor(1.15, "all words are in its title");
+                c.factor(1.2, "all words are in its title");
             }
             if let Some((_, sites)) = c.facts.names.iter().find(|(name, _)| *name == joined) {
                 let by = 1.0 + 0.8 * ((*sites as f32).ln_1p() / 21f32.ln()).min(1.0);
