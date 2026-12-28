@@ -52,7 +52,7 @@ win over a page that fits better.
 | The title is exactly the search | 1.6 |
 | All words are in the title | 1.2 |
 | Two or more other sites call the page by these words | 1.3 to 1.8 |
-| The front page of the site with this name | 1.2 to 3 |
+| The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
 | In another language than the one you chose | 0.4 |
 
