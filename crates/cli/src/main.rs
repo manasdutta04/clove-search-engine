@@ -7,6 +7,7 @@ mod index;
 mod measure;
 mod serve;
 mod visit;
+mod wikipedia;
 
 /// A private, neutral web search engine with its own index.
 #[derive(Parser)]
@@ -22,6 +23,8 @@ enum Command {
     Crawl(crawl::Args),
     /// Take pages from web archives, such as those of Common Crawl.
     Import(import::Args),
+    /// Take the best known articles from the files that Wikipedia publishes.
+    Wikipedia(wikipedia::Args),
     /// Show what the crawler sees on one page.
     Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
@@ -45,6 +48,7 @@ fn main() -> Result<()> {
     match Program::parse().command {
         Command::Crawl(args) => crawl::run(args),
         Command::Import(args) => import::run(args),
+        Command::Wikipedia(args) => wikipedia::run(args),
         Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
         Command::Find(args) => index::find(args),

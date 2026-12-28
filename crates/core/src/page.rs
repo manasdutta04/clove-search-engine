@@ -20,9 +20,20 @@ pub struct Page {
     pub fetched: i64,
     pub links: Vec<Link>,
     pub signals: Signals,
+    /// Other names of what the page is about, if its source tells them.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
+    /// How many pages of the same site link here, if its source tells it. The crawl knows only
+    /// some of them.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub mentions: u32,
     /// The page was here before and is not any more, or asks not to be found any more.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub gone: bool,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

@@ -8,3 +8,5 @@ pub mod robots;
 pub mod sitemap;
 pub mod store;
 pub mod warc;
+pub mod wikipedia;
+pub mod wikitext;
