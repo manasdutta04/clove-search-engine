@@ -263,9 +263,12 @@ fn gather(files: &[PathBuf], places: HashMap<u64, Place>) -> Result<Gathered> {
             for word in plain {
                 *g.words.entry(word).or_default() += 1;
             }
-            let own_hash = hash(&own_site);
+            // `vogue.it` and `vogue.fr` belong together. All of them link to `vogue.in` in their menus,
+            // with the word "India", and that must not count as the opinion of a dozen sites.
+            let own_name = site_name(&own_site);
+            let own_hash = hash(&own_name);
             for (site, to, text, nofollow) in links {
-                if site == own_site {
+                if site_name(&site) == own_name {
                     *g.inside.entry(to).or_default() += 1;
                 } else if !nofollow {
                     g.graph.link(&own_site, &site);

@@ -108,6 +108,28 @@ static INDEX: LazyLock<Built> = LazyLock::new(|| {
 });
 
 #[test]
+fn sister_sites_do_not_vote_for_each_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    for end in ["it", "fr", "de", "es"] {
+        let url = format!("https://glossy.{end}/");
+        store
+            .add(&page(&url, "Glossy", "Fashion", &[("https://glossy.in/", "India"), ("https://shop.org/", "Shop")]))
+            .unwrap();
+    }
+    store.add(&page("https://glossy.in/", "Glossy", "Fashion", &[])).unwrap();
+    store.add(&page("https://shop.org/", "Things", "Things", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    assert!(find("india").is_empty());
+    // To others they are one voice.
+    let shop = &find("shop")[0];
+    assert!(shop.reasons.iter().any(|(why, _)| why == "1 other site links to this page"), "{:?}", shop.reasons);
+}
+
+#[test]
 fn several_crawls_make_one_index_and_old_copies_do_not_count() {
     let dir = tempfile::tempdir().unwrap();
     let place = |name: &str| dir.path().join(name);
