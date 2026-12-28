@@ -1,6 +1,10 @@
 use anyhow::Result;
 use clove_core::query::Query;
-use clove_index::{build, search::{Searcher, Wishes}, snippet::Marked};
+use clove_index::{
+    build,
+    search::{Searcher, Wishes},
+    snippet::Marked,
+};
 use std::{path::PathBuf, time::Instant};
 
 #[derive(clap::Args)]
@@ -18,7 +22,10 @@ pub fn build(args: Build) -> Result<()> {
     let stats = build::build(&args.crawl.join("pages"), &args.folder)?;
     tracing::info!(
         "{} pages in the index, {} links between {} sites, in {:.0?}",
-        stats.pages, stats.links, stats.sites, started.elapsed()
+        stats.pages,
+        stats.links,
+        stats.sites,
+        started.elapsed()
     );
     Ok(())
 }

@@ -47,7 +47,10 @@ fn stuffed(words: &[String]) -> bool {
         return false;
     }
     let mut counts: HashMap<&str, usize> = HashMap::new();
-    let words: Vec<&String> = words.iter().filter(|w| w.len() > 2 && !tokens::is_common(w) && !w.bytes().all(|b| b.is_ascii_digit())).collect();
+    let words: Vec<&String> = words
+        .iter()
+        .filter(|w| w.len() > 2 && !tokens::is_common(w) && !w.bytes().all(|b| b.is_ascii_digit()))
+        .collect();
     for w in &words {
         *counts.entry(w).or_default() += 1;
     }
@@ -57,7 +60,8 @@ fn stuffed(words: &[String]) -> bool {
     top * 100 > words.len() * 30
 }
 
-const ADULT: &[&str] = &["porn", "xxx", "hentai", "nsfw", "camgirl", "milf", "blowjob", "gangbang", "escort", "onlyfan"];
+const ADULT: &[&str] =
+    &["porn", "xxx", "hentai", "nsfw", "camgirl", "milf", "blowjob", "gangbang", "escort", "onlyfan"];
 
 /// True if the page says that it is for adults, or its title and address leave no doubt.
 pub fn adult(page: &Page) -> bool {

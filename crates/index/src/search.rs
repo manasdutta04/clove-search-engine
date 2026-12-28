@@ -5,16 +5,29 @@
 //! place of a page is written down in its result, so that people can see why it is there.
 
 use crate::{
-    build::Stats, facts::Facts, schema::{self, Fields}, snippet::{self, Marked}, spelling::Speller, suggest::Suggester,
+    build::Stats,
+    facts::Facts,
+    schema::{self, Fields},
+    snippet::{self, Marked},
+    spelling::Speller,
+    suggest::Suggester,
     tokens, twins,
 };
 use anyhow::{Context, Result};
 use clove_core::{address, query::Query};
-use std::{collections::{HashMap, HashSet}, fs, ops::Bound, path::{Path, PathBuf}};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    ops::Bound,
+    path::{Path, PathBuf},
+};
 use tantivy::{
     DocId, Index, IndexReader, Score, SegmentReader, TantivyDocument, Term,
     collector::{Count, TopDocs},
-    query::{BooleanQuery, BoostQuery, ConstScoreQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup, RangeQuery, TermQuery},
+    query::{
+        BooleanQuery, BoostQuery, ConstScoreQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup,
+        RangeQuery, TermQuery,
+    },
     schema::{Field, IndexRecordOption, Value},
 };
 use url::Url;
@@ -86,7 +99,8 @@ struct Candidate {
 impl Searcher {
     /// Opens the current index in the folder.
     pub fn open(folder: &Path) -> Result<Searcher> {
-        let name = fs::read_to_string(folder.join("current")).with_context(|| format!("there is no index in {}", folder.display()))?;
+        let name = fs::read_to_string(folder.join("current"))
+            .with_context(|| format!("there is no index in {}", folder.display()))?;
         let place = folder.join(name.trim());
         let index = Index::open_in_dir(&place)?;
         schema::register(&index);
@@ -160,7 +174,8 @@ impl Searcher {
 
     fn spelling(&self, query: &Query, total: usize) -> Option<String> {
         // Someone who uses filters or quotes means what they wrote.
-        let plain = query.phrases.is_empty() && query.sites.is_empty() && query.without.is_empty() && query.in_title.is_empty();
+        let plain =
+            query.phrases.is_empty() && query.sites.is_empty() && query.without.is_empty() && query.in_title.is_empty();
         if !plain || total > 2000 {
             return None;
         }
@@ -174,8 +189,17 @@ impl Searcher {
     /// A page has the word if any part of it does. The best part counts, and the others a little.
     fn anywhere(&self, word: &str) -> Box<dyn Lookup> {
         let f = &self.fields;
-        let parts = [(f.title, 3.0), (f.anchors, 2.5), (f.headings, 1.4), (f.url_words, 1.6), (f.description, 1.0), (f.body, 1.0)];
-        let parts = parts.into_iter().map(|(field, boost)| Box::new(BoostQuery::new(self.word(field, word), boost)) as Box<dyn Lookup>);
+        let parts = [
+            (f.title, 3.0),
+            (f.anchors, 2.5),
+            (f.headings, 1.4),
+            (f.url_words, 1.6),
+            (f.description, 1.0),
+            (f.body, 1.0),
+        ];
+        let parts = parts
+            .into_iter()
+            .map(|(field, boost)| Box::new(BoostQuery::new(self.word(field, word), boost)) as Box<dyn Lookup>);
         Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), 0.25))
     }
 
@@ -265,7 +289,13 @@ impl Searcher {
         BooleanQuery::new(all)
     }
 
-    fn candidates(&self, query: &Query, words: &[String], wishes: &Wishes, loose: bool) -> Result<(Vec<Candidate>, usize)> {
+    fn candidates(
+        &self,
+        query: &Query,
+        words: &[String],
+        wishes: &Wishes,
+        loose: bool,
+    ) -> Result<(Vec<Candidate>, usize)> {
         let searcher = self.reader.searcher();
         let lookup = self.lookup(query, words, wishes, loose);
         let top = TopDocs::with_limit(CANDIDATES).tweak_score(|segment: &SegmentReader| {
@@ -412,5 +442,9 @@ impl Candidate {
 
 fn read_counts(path: &Path) -> Result<Vec<(String, u32)>> {
     let text = fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
-    Ok(text.lines().filter_map(|l| l.rsplit_once('\t')).filter_map(|(t, n)| Some((t.to_string(), n.parse().ok()?))).collect())
+    Ok(text
+        .lines()
+        .filter_map(|l| l.rsplit_once('\t'))
+        .filter_map(|(t, n)| Some((t.to_string(), n.parse().ok()?)))
+        .collect())
 }

@@ -107,7 +107,11 @@ fn normal(path: &str) -> String {
             }
             i += 3;
         } else {
-            if b[i].is_ascii() { out.push(b[i] as char) } else { out.push_str(&format!("%{:02X}", b[i])) }
+            if b[i].is_ascii() {
+                out.push(b[i] as char)
+            } else {
+                out.push_str(&format!("%{:02X}", b[i]))
+            }
             i += 1;
         }
     }

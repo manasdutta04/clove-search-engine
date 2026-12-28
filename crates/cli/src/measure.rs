@@ -68,7 +68,10 @@ pub fn run(args: Args) -> Result<()> {
     let share = |n: usize| 100.0 * n as f64 / count.max(1) as f64;
     println!(
         "{count} searches: {:.0}% first, {:.0}% in the first three, mean reciprocal rank {:.3}, {:.0} ms each",
-        share(first), share(top), sum / count.max(1) as f64, started.elapsed().as_millis() as f64 / count.max(1) as f64
+        share(first),
+        share(top),
+        sum / count.max(1) as f64,
+        started.elapsed().as_millis() as f64 / count.max(1) as f64
     );
     Ok(())
 }

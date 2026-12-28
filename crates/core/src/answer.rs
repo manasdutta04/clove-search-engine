@@ -54,8 +54,7 @@ fn colour(search: &str) -> Option<Answer> {
     if !matches!(hex.len(), 3 | 6) || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
         return None;
     }
-    let full: String =
-        if hex.len() == 3 { hex.chars().flat_map(|c| [c, c]).collect() } else { hex.to_string() };
+    let full: String = if hex.len() == 3 { hex.chars().flat_map(|c| [c, c]).collect() } else { hex.to_string() };
     let part = |i: usize| u8::from_str_radix(&full[i..i + 2], 16).unwrap_or(0);
     let full = full.to_lowercase();
     Some(Answer {

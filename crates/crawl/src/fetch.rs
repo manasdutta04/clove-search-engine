@@ -17,7 +17,11 @@ pub struct Fetcher {
 
 #[derive(Debug)]
 pub enum Got {
-    Page { bytes: Vec<u8>, content_type: String, robots: String },
+    Page {
+        bytes: Vec<u8>,
+        content_type: String,
+        robots: String,
+    },
     Moved(Url),
     /// The server asks us to slow down, with the seconds it named.
     Busy(Option<u64>),

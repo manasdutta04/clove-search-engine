@@ -17,12 +17,8 @@ pub fn calculate(text: &str) -> Option<f64> {
     if text.matches('-').count() >= 2 && text.chars().all(|c| c.is_ascii_digit() || c == '-') {
         return None;
     }
-    let text = text
-        .replace("% of ", "% * ")
-        .replace(['×', '·'], "*")
-        .replace('÷', "/")
-        .replace('−', "-")
-        .replace("**", "^");
+    let text =
+        text.replace("% of ", "% * ").replace(['×', '·'], "*").replace('÷', "/").replace('−', "-").replace("**", "^");
     let mut p = Parser { rest: &text, depth: 0, operations: 0 };
     let value = p.sum()?;
     p.space();
@@ -126,8 +122,7 @@ impl Parser<'_> {
             let value = self.sum()?;
             return self.eat(")").then_some(value);
         }
-        for (name, value) in
-            [("pi", std::f64::consts::PI), ("π", std::f64::consts::PI), ("tau", std::f64::consts::TAU)]
+        for (name, value) in [("pi", std::f64::consts::PI), ("π", std::f64::consts::PI), ("tau", std::f64::consts::TAU)]
         {
             if self.eat(name) {
                 return Some(value);
@@ -135,9 +130,16 @@ impl Parser<'_> {
         }
         type Function = fn(f64) -> f64;
         let functions: [(&str, Function); 10] = [
-            ("sqrt", f64::sqrt), ("cbrt", f64::cbrt), ("sin", f64::sin), ("cos", f64::cos),
-            ("tan", f64::tan), ("ln", f64::ln), ("log", f64::log10), ("abs", f64::abs),
-            ("round", f64::round), ("exp", f64::exp),
+            ("sqrt", f64::sqrt),
+            ("cbrt", f64::cbrt),
+            ("sin", f64::sin),
+            ("cos", f64::cos),
+            ("tan", f64::tan),
+            ("ln", f64::ln),
+            ("log", f64::log10),
+            ("abs", f64::abs),
+            ("round", f64::round),
+            ("exp", f64::exp),
         ];
         for (name, function) in functions {
             if self.eat(name) {
@@ -151,10 +153,7 @@ impl Parser<'_> {
 
     fn number(&mut self) -> Option<f64> {
         self.space();
-        let end = self
-            .rest
-            .find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',')
-            .unwrap_or(self.rest.len());
+        let end = self.rest.find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',').unwrap_or(self.rest.len());
         let (text, rest) = self.rest.split_at(end);
         // A comma only separates thousands: 1,000 but not 1,5.
         let mut groups = text.split('.').next()?.split(',');
@@ -209,10 +208,21 @@ mod tests {
     #[test]
     fn sums() {
         for (sum, want) in [
-            ("2+2", "4"), ("2 + 3 * 4", "14"), ("(2+3)*4^2", "80"), ("0.1+0.2", "0.3"),
-            ("-3^2", "-9"), ("2^3^2", "512"), ("15% of 80", "12"), ("sqrt(16) + 1 =", "5"),
-            ("1,000 * 3", "3,000"), ("5!", "120"), ("10 / 4", "2.5"), ("7 mod 4", "3"),
-            ("2 × 3 ÷ 4", "1.5"), ("2*pi", "6.2831853072"), ("3-5", "-2"),
+            ("2+2", "4"),
+            ("2 + 3 * 4", "14"),
+            ("(2+3)*4^2", "80"),
+            ("0.1+0.2", "0.3"),
+            ("-3^2", "-9"),
+            ("2^3^2", "512"),
+            ("15% of 80", "12"),
+            ("sqrt(16) + 1 =", "5"),
+            ("1,000 * 3", "3,000"),
+            ("5!", "120"),
+            ("10 / 4", "2.5"),
+            ("7 mod 4", "3"),
+            ("2 × 3 ÷ 4", "1.5"),
+            ("2*pi", "6.2831853072"),
+            ("3-5", "-2"),
         ] {
             assert_eq!(s(sum).as_deref(), Some(want), "{sum}");
         }
@@ -220,7 +230,21 @@ mod tests {
 
     #[test]
     fn what_is_not_a_sum() {
-        for text in ["", "42", "rust", "2024-05-17", "c++", "1/0", "2+", "(2", "1,5+1", "iphone 15", "9/11 attacks", "()", "sin 3"] {
+        for text in [
+            "",
+            "42",
+            "rust",
+            "2024-05-17",
+            "c++",
+            "1/0",
+            "2+",
+            "(2",
+            "1,5+1",
+            "iphone 15",
+            "9/11 attacks",
+            "()",
+            "sin 3",
+        ] {
             assert_eq!(s(text), None, "{text}");
         }
         assert_eq!(s(&format!("{}1+1{}", "(".repeat(90), ")".repeat(90))), None);

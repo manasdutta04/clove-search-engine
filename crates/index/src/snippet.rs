@@ -49,7 +49,12 @@ fn best_window(body: &str, wanted: &HashSet<String>) -> (String, usize) {
     }
     let before = &body[near..at];
     let start = match before.rfind(['\n', '.', '!', '?']) {
-        Some(end) if !before[end + 1..].is_empty() && before[end + 1..].starts_with(char::is_whitespace) || before[end..].starts_with('\n') => near + end + 1,
+        Some(end)
+            if !before[end + 1..].is_empty() && before[end + 1..].starts_with(char::is_whitespace)
+                || before[end..].starts_with('\n') =>
+        {
+            near + end + 1
+        }
         _ if near == 0 => 0,
         _ => near + before.find(' ').map_or(before.len(), |s| s + 1),
     };
@@ -109,7 +114,11 @@ mod tests {
 
     #[test]
     fn shows_the_place_with_most_words() {
-        let body = format!("Menu\n{} Clove is a word. {} The clove tree has fragrant flowers. It grows slowly.", "filler text. ".repeat(40), "more filler. ".repeat(40));
+        let body = format!(
+            "Menu\n{} Clove is a word. {} The clove tree has fragrant flowers. It grows slowly.",
+            "filler text. ".repeat(40),
+            "more filler. ".repeat(40)
+        );
         let s = plain(&snippet(&body, "", &wanted("clove tree flower")));
         assert!(s.starts_with("The [clove] [tree] has fragrant [flowers]. It grows"), "{s}");
     }
@@ -122,7 +131,9 @@ mod tests {
 
     #[test]
     fn odd_texts_do_not_crash() {
-        for body in ["", "é", "日本語のテキスト 東京", "a.", "….…", &"é".repeat(500), &format!("{} clove", "ü".repeat(100))] {
+        for body in
+            ["", "é", "日本語のテキスト 東京", "a.", "….…", &"é".repeat(500), &format!("{} clove", "ü".repeat(100))]
+        {
             snippet(body, "", &wanted("clove 東京"));
             snippet(body, body, &wanted("é"));
         }

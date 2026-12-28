@@ -1,9 +1,19 @@
 //! Crawls a small web on this machine and checks the manners of the crawler.
 
-use clove_crawl::{crawler::{Crawler, Options}, frontier::Limits, store};
 use clove_core::page::Page;
-use std::{sync::{Arc, Mutex}, time::{Duration, Instant}};
-use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
+use clove_crawl::{
+    crawler::{Crawler, Options},
+    frontier::Limits,
+    store,
+};
+use std::{
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::TcpListener,
+};
 use url::Url;
 
 type Visits = Arc<Mutex<Vec<(String, Instant)>>>;
@@ -24,10 +34,18 @@ async fn serve() -> (String, Visits) {
                 let path = request.split(' ').nth(1).unwrap_or("/").to_string();
                 assert!(request.to_lowercase().contains("user-agent: testbot/1.0"));
                 seen.lock().unwrap().push((path.clone(), Instant::now()));
-                let page = |inside: &str| format!("<title>Page {path}</title><body><p>Some words about cloves and spice.</p>{inside}");
+                let page = |inside: &str| {
+                    format!("<title>Page {path}</title><body><p>Some words about cloves and spice.</p>{inside}")
+                };
                 let (status, extra, body) = match path.as_str() {
                     "/robots.txt" => ("200 OK", "", "User-agent: *\nDisallow: /secret".to_string()),
-                    "/" => ("200 OK", "", page("<a href=/a>a</a><a href=/secret>s</a><a href=/moved>m</a><a href=/hidden>h</a><a href=/copy>c</a><a href=/shelf>s</a><a href=/round>r</a><a rel=nofollow href=/no>n</a>")),
+                    "/" => (
+                        "200 OK",
+                        "",
+                        page(
+                            "<a href=/a>a</a><a href=/secret>s</a><a href=/moved>m</a><a href=/hidden>h</a><a href=/copy>c</a><a href=/shelf>s</a><a href=/round>r</a><a rel=nofollow href=/no>n</a>",
+                        ),
+                    ),
                     "/moved" => ("302 Found", "Location: /b\r\n", String::new()),
                     "/shelf" => ("301 Moved", "Location: /shelf/\r\n", String::new()),
                     "/round" => ("301 Moved", "Location: /round/\r\n", String::new()),
@@ -37,7 +55,10 @@ async fn serve() -> (String, Visits) {
                     "/a" | "/b" | "/shelf/" | "/secret" | "/no" => ("200 OK", "", page("")),
                     _ => ("404 Not Found", "", page("")),
                 };
-                let answer = format!("HTTP/1.1 {status}\r\nContent-Type: text/html\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
+                let answer = format!(
+                    "HTTP/1.1 {status}\r\nContent-Type: text/html\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
                 let _ = socket.write_all(answer.as_bytes()).await;
             });
         }
@@ -68,8 +89,12 @@ async fn is_polite_and_complete() {
     crawler.seed([Url::parse(&base).unwrap()]);
     crawler.run().await.unwrap();
 
-    let mut stored: Vec<String> = store::segments(&dir.path().join("pages")).unwrap().iter()
-        .flat_map(|s| store::read(s).unwrap()).map(|p| p.url.replace(&base, "")).collect();
+    let mut stored: Vec<String> = store::segments(&dir.path().join("pages"))
+        .unwrap()
+        .iter()
+        .flat_map(|s| store::read(s).unwrap())
+        .map(|p| p.url.replace(&base, ""))
+        .collect();
     stored.sort();
     assert_eq!(stored, ["/", "/a", "/b", "/shelf/"]);
 
@@ -97,15 +122,21 @@ async fn refreshes_old_pages_and_notes_those_that_are_gone() {
     {
         let mut before = store::Store::open(&pages).unwrap();
         for path in ["/a", "/vanished", "/secret", "/hidden"] {
-            before.add(&Page { url: format!("{base}{path}"), title: "Old".into(), fetched: 1, ..Page::default() }).unwrap();
+            before
+                .add(&Page { url: format!("{base}{path}"), title: "Old".into(), fetched: 1, ..Page::default() })
+                .unwrap();
         }
     }
     let crawler = Crawler::open(Options { refresh: Some(Duration::from_secs(60)), ..options(dir.path()) }).unwrap();
     crawler.run().await.unwrap();
     let files = store::segments(&pages).unwrap();
-    let mut new: Vec<(String, bool)> = store::read(&files[1]).unwrap().map(|p| (p.url.replace(&base, ""), p.gone)).collect();
+    let mut new: Vec<(String, bool)> =
+        store::read(&files[1]).unwrap().map(|p| (p.url.replace(&base, ""), p.gone)).collect();
     new.sort();
-    assert_eq!(new, [("/a".into(), false), ("/hidden".into(), true), ("/secret".into(), true), ("/vanished".into(), true)]);
+    assert_eq!(
+        new,
+        [("/a".into(), false), ("/hidden".into(), true), ("/secret".into(), true), ("/vanished".into(), true)]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

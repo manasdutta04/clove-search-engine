@@ -46,8 +46,7 @@ pub fn civil(days: i64) -> (i64, u32, u32) {
 
 /// `17 May 2024`
 pub fn show(days: i64) -> String {
-    const MONTHS: [&str; 12] =
-        ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let (y, m, d) = civil(days);
     format!("{d} {} {y}", MONTHS[m as usize - 1])
 }

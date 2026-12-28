@@ -29,12 +29,46 @@ impl Suggester {
 pub fn usable(text: &str) -> Option<String> {
     let text = text.trim().trim_end_matches(['.', ',', ':', '!', '»', '›', '→']).trim().to_lowercase();
     let words = text.split_whitespace().count();
-    let plain = text.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '\'' | '+' | '#' | '.' | '&' | '’'));
+    let plain =
+        text.chars().all(|c| c.is_alphanumeric() || matches!(c, ' ' | '-' | '\'' | '+' | '#' | '.' | '&' | '’'));
     const EMPTY: &[&str] = &[
-        "here", "home", "read more", "more", "click here", "link", "website", "source", "learn more", "next", "about",
-        "about us", "contact", "contact us", "privacy policy", "privacy", "terms", "terms of use", "terms of service",
-        "log in", "login", "sign in", "sign up", "subscribe", "donate", "menu", "search", "skip to content",
-        "skip to main content", "cookie policy", "this", "english", "blog", "download", "previous", "share", "edit",
+        "here",
+        "home",
+        "read more",
+        "more",
+        "click here",
+        "link",
+        "website",
+        "source",
+        "learn more",
+        "next",
+        "about",
+        "about us",
+        "contact",
+        "contact us",
+        "privacy policy",
+        "privacy",
+        "terms",
+        "terms of use",
+        "terms of service",
+        "log in",
+        "login",
+        "sign in",
+        "sign up",
+        "subscribe",
+        "donate",
+        "menu",
+        "search",
+        "skip to content",
+        "skip to main content",
+        "cookie policy",
+        "this",
+        "english",
+        "blog",
+        "download",
+        "previous",
+        "share",
+        "edit",
     ];
     let good = (1..=6).contains(&words)
         && (3..=60).contains(&text.chars().count())
@@ -60,7 +94,11 @@ mod tests {
 
     #[test]
     fn the_best_known_come_first() {
-        let s = Suggester::new([("python", 90), ("python tutorial", 40), ("pytorch", 60), ("rust", 99)].map(|(t, n)| (t.to_string(), n)).to_vec());
+        let s = Suggester::new(
+            [("python", 90), ("python tutorial", 40), ("pytorch", 60), ("rust", 99)]
+                .map(|(t, n)| (t.to_string(), n))
+                .to_vec(),
+        );
         assert_eq!(s.complete("PY", 5), ["python", "pytorch", "python tutorial"]);
         assert_eq!(s.complete("python ", 5), ["python tutorial"]);
         assert_eq!(s.complete("py", 1).len(), 1);

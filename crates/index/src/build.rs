@@ -13,7 +13,10 @@ use std::{
     hash::{DefaultHasher, Hash, Hasher},
     io::{BufWriter, Write},
     path::{Path, PathBuf},
-    sync::{Mutex, atomic::{AtomicUsize, Ordering::Relaxed}},
+    sync::{
+        Mutex,
+        atomic::{AtomicUsize, Ordering::Relaxed},
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 use tantivy::{Index, TantivyDocument};
@@ -200,13 +203,21 @@ fn gather(files: &[PathBuf]) -> Result<Gathered> {
                 let Some(target) = address::clean(&link.url) else { continue };
                 let to = hash(&address::same_page_key(&target));
                 if to != key && once.insert(to) {
-                    links.push((address::site(target.host_str().unwrap_or("")).to_string(), to, link.text.clone(), link.nofollow));
+                    links.push((
+                        address::site(target.host_str().unwrap_or("")).to_string(),
+                        to,
+                        link.text.clone(),
+                        link.nofollow,
+                    ));
                 }
             }
             // All slow work is done. Only now take the lock.
             let mut g = all.lock().unwrap_or_else(|e| e.into_inner());
             let place = Place { file: number, line: line as u32, fetched: page.fetched };
-            let newer = g.places.get(&key).is_none_or(|p| (p.fetched, p.file, p.line) < (place.fetched, place.file, place.line));
+            let newer = g
+                .places
+                .get(&key)
+                .is_none_or(|p| (p.fetched, p.file, p.line) < (place.fetched, place.file, place.line));
             if newer {
                 g.places.insert(key, place);
             }
@@ -259,7 +270,13 @@ pub fn site_name(host: &str) -> String {
     tokens::words(&label.replace('-', "")).concat()
 }
 
-fn document(page: &Page, url: &Url, key: u64, g: &Gathered, authority: &HashMap<String, f32>) -> (TantivyDocument, Facts) {
+fn document(
+    page: &Page,
+    url: &Url,
+    key: u64,
+    g: &Gathered,
+    authority: &HashMap<String, f32>,
+) -> (TantivyDocument, Facts) {
     let (_, f) = schema::schema();
     let host = url.host_str().unwrap_or("");
     let words = tokens::words(&page.body);
@@ -269,7 +286,8 @@ fn document(page: &Page, url: &Url, key: u64, g: &Gathered, authority: &HashMap<
     for (text, _) in anchors.into_iter().flatten() {
         *names.entry(tokens::words(text).concat()).or_default() += 1;
     }
-    let mut names: Vec<(String, u32)> = names.into_iter().filter(|(n, c)| *c >= 2 && (2..=60).contains(&n.len())).collect();
+    let mut names: Vec<(String, u32)> =
+        names.into_iter().filter(|(n, c)| *c >= 2 && (2..=60).contains(&n.len())).collect();
     names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     names.truncate(8);
     let facts = Facts {

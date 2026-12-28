@@ -1,6 +1,9 @@
 use anyhow::{Context, Result, bail};
 use clove_core::address;
-use clove_crawl::{crawler::{Crawler, Options}, frontier::Limits};
+use clove_crawl::{
+    crawler::{Crawler, Options},
+    frontier::Limits,
+};
 use std::{path::PathBuf, time::Duration};
 
 #[derive(clap::Args)]

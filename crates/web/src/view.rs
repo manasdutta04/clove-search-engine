@@ -67,9 +67,14 @@ pub fn footer(s: &Settings) -> Html {
 
 /// A page with text to read.
 pub fn article(title: &str, s: &Settings, inside: Html) -> Html {
-    page(&format!("{title} - Clove Search"), "article", s, html! {
-        header.top { a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (mark()) } (field("", s, false)) }
-        main { h1 { (title) } (inside) }
-        (footer(s))
-    })
+    page(
+        &format!("{title} - Clove Search"),
+        "article",
+        s,
+        html! {
+            header.top { a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (mark()) } (field("", s, false)) }
+            main { h1 { (title) } (inside) }
+            (footer(s))
+        },
+    )
 }

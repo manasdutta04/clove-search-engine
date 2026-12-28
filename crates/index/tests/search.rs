@@ -1,8 +1,15 @@
 //! Builds a small index and searches it.
 
-use clove_core::{day, page::{Link, Page, Signals}, query::Query};
+use clove_core::{
+    day,
+    page::{Link, Page, Signals},
+    query::Query,
+};
 use clove_crawl::store::Store;
-use clove_index::{build, search::{Results, Safe, Searcher, Wishes}};
+use clove_index::{
+    build,
+    search::{Results, Safe, Searcher, Wishes},
+};
 use std::sync::LazyLock;
 
 fn page(url: &str, title: &str, body: &str, links: &[(&str, &str)]) -> Page {
@@ -30,11 +37,31 @@ static INDEX: LazyLock<Built> = LazyLock::new(|| {
     let mut pages = vec![
         page("https://github.com/", "Build software together", "Millions of developers.", &[]),
         page("https://github.com/features", "Features of GitHub", "GitHub github github github.", &[]),
-        page("https://blog.example.net/about-github", "About GitHub, why GitHub is github", "github github github github", &[("https://github.com/", "code host")]),
-        page("https://spice.org/clove", "Clove - Spice Encyclopedia", "The clove tree grows in Indonesia. Cloves are flower buds.", &[]),
-        page("https://garden.org/trees", "Trees of the garden", "Oak, clove and many a tree. The tree on the left is an oak.", &[("https://spice.org/clove", "clove")]),
+        page(
+            "https://blog.example.net/about-github",
+            "About GitHub, why GitHub is github",
+            "github github github github",
+            &[("https://github.com/", "code host")],
+        ),
+        page(
+            "https://spice.org/clove",
+            "Clove - Spice Encyclopedia",
+            "The clove tree grows in Indonesia. Cloves are flower buds.",
+            &[],
+        ),
+        page(
+            "https://garden.org/trees",
+            "Trees of the garden",
+            "Oak, clove and many a tree. The tree on the left is an oak.",
+            &[("https://spice.org/clove", "clove")],
+        ),
         page("https://news.org/old", "Spice trade report", "A report about the spice trade and nutmeg.", &[]),
-        page("https://news.org/new", "Spice trade report update", "A new report about the spice trade and nutmeg prices.", &[]),
+        page(
+            "https://news.org/new",
+            "Spice trade report update",
+            "A new report about the spice trade and nutmeg prices.",
+            &[],
+        ),
         page("https://adult.example.com/", "Nutmeg pictures", "nutmeg nutmeg", &[]),
         page("https://de.example.org/nelke", "Die Nelke", "Die Nelke ist eine Blume im Garten und nutmeg.", &[]),
         page("https://cpp.org/", "C++ reference", "A reference for C++ templates.", &[]),
@@ -45,8 +72,18 @@ static INDEX: LazyLock<Built> = LazyLock::new(|| {
     pages[7].signals = Signals { adult: true, ..Signals::default() };
     pages[8].lang = "de".into();
     for n in 0..12 {
-        pages.push(page(&format!("https://many.com/{n}"), &format!("Saffron part {n}"), "All about saffron. saffron saffron", &[("https://github.com/", "GitHub")]));
-        pages.push(page(&format!("https://fan{n}.com/"), "A fan page", "I like code and python tutorial pages.", &[("https://github.com/", "GitHub"), ("https://spice.org/clove", "Clove")]));
+        pages.push(page(
+            &format!("https://many.com/{n}"),
+            &format!("Saffron part {n}"),
+            "All about saffron. saffron saffron",
+            &[("https://github.com/", "GitHub")],
+        ));
+        pages.push(page(
+            &format!("https://fan{n}.com/"),
+            "A fan page",
+            "I like code and python tutorial pages.",
+            &[("https://github.com/", "GitHub"), ("https://spice.org/clove", "Clove")],
+        ));
     }
     pages.push(page("https://few.org/saffron", "Growing saffron", "How to grow saffron at home.", &[]));
     // The same text on two sites. The better known one stays.
@@ -121,7 +158,8 @@ fn names_with_signs_are_names() {
 
 #[test]
 fn safe_search() {
-    let shown = |safe| find("nutmeg", &Wishes { safe, ..Wishes::default() }).hits.iter().any(|h| h.url.contains("adult"));
+    let shown =
+        |safe| find("nutmeg", &Wishes { safe, ..Wishes::default() }).hits.iter().any(|h| h.url.contains("adult"));
     assert!(!shown(Safe::On) && shown(Safe::Off));
 }
 
@@ -165,12 +203,32 @@ fn spelling_and_suggestions() {
 fn results_say_why() {
     let hit = &find("github", &Wishes::default()).hits[0];
     assert!(hit.reasons.iter().any(|r| r.0.contains("front page")), "{:?}", hit.reasons);
-    assert!(hit.reasons.iter().any(|r| r.0.starts_with("14 other sites") || r.0.contains("other sites link to this page")));
+    assert!(
+        hit.reasons.iter().any(|r| r.0.starts_with("14 other sites") || r.0.contains("other sites link to this page"))
+    );
 }
 
 #[test]
 fn strange_searches_are_harmless() {
-    for s in ["", " ", "-", "\"", "-x", "\"\"", "site:", "::::", "🦀", "a", "the", "(((", "AND OR NOT", "title:x", "\u{0}", "é", "日本"] {
+    for s in [
+        "",
+        " ",
+        "-",
+        "\"",
+        "-x",
+        "\"\"",
+        "site:",
+        "::::",
+        "🦀",
+        "a",
+        "the",
+        "(((",
+        "AND OR NOT",
+        "title:x",
+        "\u{0}",
+        "é",
+        "日本",
+    ] {
         find(s, &Wishes::default());
     }
 }

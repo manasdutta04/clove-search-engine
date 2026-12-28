@@ -4,10 +4,36 @@ use url::Url;
 
 /// Parameters that only follow people around and never change the page.
 const TRACKING: &[&str] = &[
-    "fbclid", "gclid", "gclsrc", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "twclid",
-    "ttclid", "igshid", "igsh", "mc_cid", "mc_eid", "mkt_tok", "_hsenc", "_hsmi", "vero_id",
-    "oly_anon_id", "oly_enc_id", "_openstat", "wickedid", "srsltid", "ref_src", "ref_url",
-    "phpsessid", "jsessionid", "sid", "_ga", "_gl",
+    "fbclid",
+    "gclid",
+    "gclsrc",
+    "dclid",
+    "gbraid",
+    "wbraid",
+    "msclkid",
+    "yclid",
+    "twclid",
+    "ttclid",
+    "igshid",
+    "igsh",
+    "mc_cid",
+    "mc_eid",
+    "mkt_tok",
+    "_hsenc",
+    "_hsmi",
+    "vero_id",
+    "oly_anon_id",
+    "oly_enc_id",
+    "_openstat",
+    "wickedid",
+    "srsltid",
+    "ref_src",
+    "ref_url",
+    "phpsessid",
+    "jsessionid",
+    "sid",
+    "_ga",
+    "_gl",
 ];
 
 fn is_tracking(name: &str) -> bool {
@@ -93,9 +119,8 @@ fn decode(part: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
-        let hex = (bytes[i] == b'%')
-            .then(|| part.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok()))
-            .flatten();
+        let hex =
+            (bytes[i] == b'%').then(|| part.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())).flatten();
         match hex {
             Some(b) => {
                 out.push(b);

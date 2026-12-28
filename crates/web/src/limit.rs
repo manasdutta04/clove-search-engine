@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashMap,
-    hash::{Hash, Hasher, BuildHasher, RandomState},
+    hash::{BuildHasher, Hash, Hasher, RandomState},
     net::IpAddr,
     sync::Mutex,
     time::{Duration, Instant},
@@ -37,7 +37,11 @@ pub struct Limit {
 
 impl Limit {
     pub fn new(burst: u32, per_minute: u32) -> Limit {
-        Limit { counts: Mutex::new(Counts::new(Instant::now())), burst: burst as f32, per_second: per_minute as f32 / 60.0 }
+        Limit {
+            counts: Mutex::new(Counts::new(Instant::now())),
+            burst: burst as f32,
+            per_second: per_minute as f32 / 60.0,
+        }
     }
 
     pub fn allows(&self, ip: IpAddr) -> bool {

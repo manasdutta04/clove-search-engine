@@ -96,8 +96,17 @@ mod tests {
     #[test]
     fn corrects_mistakes_and_nothing_else() {
         let s = Speller::new(
-            [("python", 900), ("tutorial", 500), ("definitely", 80), ("recipe", 300), ("receipt", 40), ("rust", 400), ("trust", 390), ("pytorch", 60)]
-                .map(|(w, n)| (w.to_string(), n)),
+            [
+                ("python", 900),
+                ("tutorial", 500),
+                ("definitely", 80),
+                ("recipe", 300),
+                ("receipt", 40),
+                ("rust", 400),
+                ("trust", 390),
+                ("pytorch", 60),
+            ]
+            .map(|(w, n)| (w.to_string(), n)),
         );
         assert_eq!(s.correct_all("pyhton tutorail").as_deref(), Some("python tutorial"));
         assert_eq!(s.correct("definately"), Some("definitely"));

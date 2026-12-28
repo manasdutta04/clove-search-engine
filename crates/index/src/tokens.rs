@@ -6,10 +6,10 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 /// Words that say little on their own. A search does not need them to match.
 const COMMON: &[&str] = &[
-    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "has", "have", "how",
-    "i", "in", "is", "it", "its", "make", "my", "of", "on", "or", "should", "that", "the", "this", "to", "was", "were",
-    "what", "when", "where", "which", "who", "why", "will", "with", "you", "your", "der", "die", "das", "und",
-    "ist", "le", "la", "les", "et", "el", "los", "de", "que",
+    "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "has", "have", "how", "i",
+    "in", "is", "it", "its", "make", "my", "of", "on", "or", "should", "that", "the", "this", "to", "was", "were",
+    "what", "when", "where", "which", "who", "why", "will", "with", "you", "your", "der", "die", "das", "und", "ist",
+    "le", "la", "les", "et", "el", "los", "de", "que",
 ];
 
 pub fn is_common(word: &str) -> bool {
@@ -32,7 +32,8 @@ pub fn normal(word: &str) -> String {
 /// Harman's S-stemmer. It is weak on purpose: a stronger one would make "universe" and
 /// "university" the same word.
 fn singular(word: &mut String) {
-    const KEEP: &[&str] = &["news", "always", "perhaps", "series", "species", "windows", "kubernetes", "paris", "texas", "james"];
+    const KEEP: &[&str] =
+        &["news", "always", "perhaps", "series", "species", "windows", "kubernetes", "paris", "texas", "james"];
     if word.len() < 4 || !word.is_ascii() || !word.ends_with('s') || KEEP.contains(&word.as_str()) {
         return;
     }
@@ -61,7 +62,9 @@ pub fn split(text: &str) -> Vec<Token> {
             // Pairs of characters find words well enough without a dictionary.
             let end = start + c.len_utf8();
             match chars.peek() {
-                Some((_, next)) if is_unspaced(*next) => push(start, end + next.len_utf8(), [c, *next].iter().collect()),
+                Some((_, next)) if is_unspaced(*next) => {
+                    push(start, end + next.len_utf8(), [c, *next].iter().collect())
+                }
                 _ if text[..start].chars().next_back().is_some_and(is_unspaced) => {}
                 _ => push(start, end, c.to_string()),
             }
@@ -84,7 +87,10 @@ pub fn split(text: &str) -> Vec<Token> {
         let mut word = &text[start..end];
         // C++, C# and F# are names of their own.
         for tail in ["++", "#"] {
-            if word.chars().count() <= 2 && text[end..].starts_with(tail) && !text[end + tail.len()..].starts_with(char::is_alphanumeric) {
+            if word.chars().count() <= 2
+                && text[end..].starts_with(tail)
+                && !text[end + tail.len()..].starts_with(char::is_alphanumeric)
+            {
                 end += tail.len();
                 word = &text[start..end];
                 break;
@@ -148,7 +154,9 @@ mod tests {
 
     #[test]
     fn plurals() {
-        for (many, one) in [("trees", "tree"), ("berries", "berry"), ("boxes", "box"), ("churches", "church"), ("recipes", "recipe")] {
+        for (many, one) in
+            [("trees", "tree"), ("berries", "berry"), ("boxes", "box"), ("churches", "church"), ("recipes", "recipe")]
+        {
             assert_eq!(normal(many), one);
         }
         for same in ["news", "glass", "virus", "analysis", "css", "nodejs", "gas", "macos"] {

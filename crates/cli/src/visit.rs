@@ -1,6 +1,10 @@
 use anyhow::{Context, Result};
 use clove_core::address;
-use clove_crawl::{charset, extract, fetch::{Fetcher, Got}, robots::{MAX_BYTES, Robots}};
+use clove_crawl::{
+    charset, extract,
+    fetch::{Fetcher, Got},
+    robots::{MAX_BYTES, Robots},
+};
 use url::Position;
 
 #[derive(clap::Args)]
@@ -40,8 +44,18 @@ pub fn run(args: Args) -> Result<()> {
             Got::Page { bytes, content_type, robots } => {
                 let found = extract::extract(&charset::decode(&bytes, &content_type), &url, &robots, &args.name);
                 let p = &found.page;
-                println!("title:       {}\ndescription: {}\nlanguage:    {}\nlinks:       {}", p.title, p.description, p.lang, p.links.len());
-                println!("noindex:     {}\nreal address: {}", found.noindex, found.canonical.as_ref().map_or("not given", |c| c.as_str()));
+                println!(
+                    "title:       {}\ndescription: {}\nlanguage:    {}\nlinks:       {}",
+                    p.title,
+                    p.description,
+                    p.lang,
+                    p.links.len()
+                );
+                println!(
+                    "noindex:     {}\nreal address: {}",
+                    found.noindex,
+                    found.canonical.as_ref().map_or("not given", |c| c.as_str())
+                );
                 println!("text:        {}", p.body.chars().take(400).collect::<String>().replace('\n', " / "));
             }
         }

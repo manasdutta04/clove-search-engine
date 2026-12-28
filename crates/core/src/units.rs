@@ -8,47 +8,67 @@ type Unit = (&'static str, &'static [&'static str], f64);
 const GROUPS: &[&[Unit]] = &[
     // Length, in metres
     &[
-        ("mm", &["millimeter", "millimetre"], 0.001), ("cm", &["centimeter", "centimetre"], 0.01),
-        ("m", &["meter", "metre"], 1.0), ("km", &["kilometer", "kilometre", "kms"], 1000.0),
-        ("inches", &["in", "inch", "\""], 0.0254), ("feet", &["ft", "foot"], 0.3048),
-        ("yards", &["yd", "yard"], 0.9144), ("miles", &["mi", "mile"], 1609.344),
+        ("mm", &["millimeter", "millimetre"], 0.001),
+        ("cm", &["centimeter", "centimetre"], 0.01),
+        ("m", &["meter", "metre"], 1.0),
+        ("km", &["kilometer", "kilometre", "kms"], 1000.0),
+        ("inches", &["in", "inch", "\""], 0.0254),
+        ("feet", &["ft", "foot"], 0.3048),
+        ("yards", &["yd", "yard"], 0.9144),
+        ("miles", &["mi", "mile"], 1609.344),
         ("nautical miles", &["nmi", "nautical mile"], 1852.0),
         ("light years", &["ly", "light year", "lightyear"], 9.460_730_472_580_8e15),
     ],
     // Mass, in kilograms
     &[
-        ("mg", &["milligram"], 1e-6), ("g", &["gram", "gramme"], 0.001),
-        ("kg", &["kilogram", "kilo", "kgs"], 1.0), ("tonnes", &["t", "tonne", "metric ton"], 1000.0),
-        ("ounces", &["oz", "ounce"], 0.028_349_523_125), ("pounds", &["lb", "lbs", "pound"], 0.453_592_37),
+        ("mg", &["milligram"], 1e-6),
+        ("g", &["gram", "gramme"], 0.001),
+        ("kg", &["kilogram", "kilo", "kgs"], 1.0),
+        ("tonnes", &["t", "tonne", "metric ton"], 1000.0),
+        ("ounces", &["oz", "ounce"], 0.028_349_523_125),
+        ("pounds", &["lb", "lbs", "pound"], 0.453_592_37),
         ("stone", &["st"], 6.350_293_18),
     ],
     // Volume, in litres
     &[
-        ("ml", &["milliliter", "millilitre"], 0.001), ("cl", &["centiliter", "centilitre"], 0.01),
-        ("litres", &["l", "liter", "litre"], 1.0), ("US cups", &["cup"], 0.236_588_236_5),
-        ("US gallons", &["gal", "gallon"], 3.785_411_784), ("US pints", &["pint", "pt"], 0.473_176_473),
+        ("ml", &["milliliter", "millilitre"], 0.001),
+        ("cl", &["centiliter", "centilitre"], 0.01),
+        ("litres", &["l", "liter", "litre"], 1.0),
+        ("US cups", &["cup"], 0.236_588_236_5),
+        ("US gallons", &["gal", "gallon"], 3.785_411_784),
+        ("US pints", &["pint", "pt"], 0.473_176_473),
         ("US fluid ounces", &["fl oz", "fluid ounce"], 0.029_573_529_562_5),
         ("tablespoons", &["tbsp", "tablespoon"], 0.014_786_764_781_25),
         ("teaspoons", &["tsp", "teaspoon"], 0.004_928_921_593_75),
     ],
     // Speed, in metres per second
     &[
-        ("km/h", &["kmh", "kph"], 1.0 / 3.6), ("mph", &["miles per hour"], 0.44704),
-        ("m/s", &["mps"], 1.0), ("knots", &["kn", "kt", "knot"], 1852.0 / 3600.0),
+        ("km/h", &["kmh", "kph"], 1.0 / 3.6),
+        ("mph", &["miles per hour"], 0.44704),
+        ("m/s", &["mps"], 1.0),
+        ("knots", &["kn", "kt", "knot"], 1852.0 / 3600.0),
     ],
     // Time, in seconds
     &[
-        ("ms", &["millisecond"], 0.001), ("seconds", &["s", "sec", "second"], 1.0),
-        ("minutes", &["min", "minute"], 60.0), ("hours", &["h", "hr", "hour"], 3600.0),
-        ("days", &["day"], 86_400.0), ("weeks", &["week"], 604_800.0),
+        ("ms", &["millisecond"], 0.001),
+        ("seconds", &["s", "sec", "second"], 1.0),
+        ("minutes", &["min", "minute"], 60.0),
+        ("hours", &["h", "hr", "hour"], 3600.0),
+        ("days", &["day"], 86_400.0),
+        ("weeks", &["week"], 604_800.0),
         ("years", &["year", "yr"], 31_557_600.0),
     ],
     // Data, in bytes
     &[
-        ("bits", &["bit"], 0.125), ("bytes", &["byte"], 1.0),
-        ("KB", &["kilobyte"], 1e3), ("MB", &["megabyte"], 1e6), ("GB", &["gigabyte"], 1e9),
-        ("TB", &["terabyte"], 1e12), ("KiB", &["kibibyte"], 1024.0),
-        ("MiB", &["mebibyte"], 1_048_576.0), ("GiB", &["gibibyte"], 1_073_741_824.0),
+        ("bits", &["bit"], 0.125),
+        ("bytes", &["byte"], 1.0),
+        ("KB", &["kilobyte"], 1e3),
+        ("MB", &["megabyte"], 1e6),
+        ("GB", &["gigabyte"], 1e9),
+        ("TB", &["terabyte"], 1e12),
+        ("KiB", &["kibibyte"], 1024.0),
+        ("MiB", &["mebibyte"], 1_048_576.0),
+        ("GiB", &["gibibyte"], 1_073_741_824.0),
         ("TiB", &["tebibyte"], 1_099_511_627_776.0),
     ],
     // Area, in square metres
@@ -56,7 +76,8 @@ const GROUPS: &[&[Unit]] = &[
         ("m²", &["m2", "sqm", "square meter", "square metre"], 1.0),
         ("km²", &["km2", "square kilometer", "square kilometre"], 1e6),
         ("sq ft", &["ft2", "sqft", "square foot", "square feet"], 0.092_903_04),
-        ("acres", &["acre"], 4_046.856_422_4), ("hectares", &["ha", "hectare"], 10_000.0),
+        ("acres", &["acre"], 4_046.856_422_4),
+        ("hectares", &["ha", "hectare"], 10_000.0),
     ],
 ];
 
@@ -125,10 +146,15 @@ mod tests {
     #[test]
     fn converts() {
         for (text, want) in [
-            ("10 km in miles", "6.2137119224 miles"), ("5'", ""), ("1 inch to cm", "2.54 cm"),
-            ("100 f in c", "37.7777777778 °C"), ("0 °C to kelvin", "273.15 K"),
-            ("convert 2 lbs to kg", "0.90718474 kg"), ("1 GiB in MB", "1,073.741824 MB"),
-            ("90 minutes in hours", "1.5 hours"), ("-40 celsius to fahrenheit", "-40 °F"),
+            ("10 km in miles", "6.2137119224 miles"),
+            ("5'", ""),
+            ("1 inch to cm", "2.54 cm"),
+            ("100 f in c", "37.7777777778 °C"),
+            ("0 °C to kelvin", "273.15 K"),
+            ("convert 2 lbs to kg", "0.90718474 kg"),
+            ("1 GiB in MB", "1,073.741824 MB"),
+            ("90 minutes in hours", "1.5 hours"),
+            ("-40 celsius to fahrenheit", "-40 °F"),
             ("1,500 meters to km", "1.5 km"),
         ] {
             assert_eq!(convert(text).map(|c| c.1).unwrap_or_default(), want, "{text}");
@@ -137,7 +163,8 @@ mod tests {
 
     #[test]
     fn leaves_other_searches_alone() {
-        for text in ["10 km in kg", "how to cook", "hotels in miles city", "10 in", "-500 c to f", "7 wonders in egypt"] {
+        for text in ["10 km in kg", "how to cook", "hotels in miles city", "10 in", "-500 c to f", "7 wonders in egypt"]
+        {
             assert_eq!(convert(text), None, "{text}");
         }
     }

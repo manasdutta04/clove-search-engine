@@ -1,6 +1,10 @@
 //! The web server.
 
-use crate::{limit::Limit, pages, results, wishes::{Asked, Settings}};
+use crate::{
+    limit::Limit,
+    pages, results,
+    wishes::{Asked, Settings},
+};
 use anyhow::Result;
 use axum::{
     Form, Json, Router,
@@ -89,9 +93,15 @@ pub fn router(options: Options) -> Result<Router> {
         .route("/add", get(add))
         .route("/opensearch.xml", get(opensearch))
         .route("/health", get(|| async { "ok" }))
-        .route("/robots.txt", get(|| async { "User-agent: *\nDisallow: /search\nDisallow: /suggest\nDisallow: /api/\n" }))
+        .route(
+            "/robots.txt",
+            get(|| async { "User-agent: *\nDisallow: /search\nDisallow: /suggest\nDisallow: /api/\n" }),
+        )
         .route("/style.css", get(|| async { asset("text/css; charset=utf-8", include_bytes!("../assets/style.css")) }))
-        .route("/search.js", get(|| async { asset("text/javascript; charset=utf-8", include_bytes!("../assets/search.js")) }))
+        .route(
+            "/search.js",
+            get(|| async { asset("text/javascript; charset=utf-8", include_bytes!("../assets/search.js")) }),
+        )
         .route("/logo.svg", get(|| async { asset("image/svg+xml", include_bytes!("../assets/logo.svg")) }))
         .route("/favicon.ico", get(|| async { asset("image/x-icon", include_bytes!("../assets/favicon.ico")) }))
         .fallback(|| async {
@@ -115,7 +125,10 @@ async fn headers(request: Request, next: Next) -> Response {
     let h = response.headers_mut();
     let fixed: [(HeaderName, &'static str); 7] = [
         // Shortcuts lead a form to another site, so forms may go to https addresses.
-        (header::CONTENT_SECURITY_POLICY, "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'"),
+        (
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self' https:; base-uri 'none'; frame-ancestors 'none'",
+        ),
         (header::REFERRER_POLICY, "no-referrer"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (HeaderName::from_static("cross-origin-opener-policy"), "same-origin"),
@@ -175,7 +188,8 @@ impl App {
             return public.trim_end_matches('/').to_string();
         }
         let host = headers.get(header::HOST).and_then(|h| h.to_str().ok()).unwrap_or("");
-        let fine = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':' | b'[' | b']'));
+        let fine = !host.is_empty()
+            && host.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':' | b'[' | b']'));
         format!("http://{}", if fine { host } else { "localhost" })
     }
 
@@ -223,9 +237,21 @@ enum Problem {
 impl Problem {
     fn text(&self) -> (StatusCode, &'static str, &'static str) {
         match self {
-            Problem::Busy => (StatusCode::SERVICE_UNAVAILABLE, "Too busy", "Too many people are searching right now. Please try again in a moment."),
-            Problem::Broken => (StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong", "The search did not work. Please try again."),
-            Problem::Flood => (StatusCode::TOO_MANY_REQUESTS, "Too many searches", "There were very many searches from your connection. Please wait a minute."),
+            Problem::Busy => (
+                StatusCode::SERVICE_UNAVAILABLE,
+                "Too busy",
+                "Too many people are searching right now. Please try again in a moment.",
+            ),
+            Problem::Broken => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Something went wrong",
+                "The search did not work. Please try again.",
+            ),
+            Problem::Flood => (
+                StatusCode::TOO_MANY_REQUESTS,
+                "Too many searches",
+                "There were very many searches from your connection. Please wait a minute.",
+            ),
         }
     }
 
@@ -284,7 +310,8 @@ async fn suggest(State(app): Shared, visitor: Visitor, InAddress(asked): Asking)
     }
     let searcher = app.searcher();
     let found = searcher.suggest(&asked.q, 8);
-    ([(header::CONTENT_TYPE, "application/x-suggestions+json; charset=utf-8")], json!([asked.q, found]).to_string()).into_response()
+    ([(header::CONTENT_TYPE, "application/x-suggestions+json; charset=utf-8")], json!([asked.q, found]).to_string())
+        .into_response()
 }
 
 async fn api(State(app): Shared, visitor: Visitor, InAddress(asked): Asking) -> Response {
@@ -301,26 +328,38 @@ async fn api(State(app): Shared, visitor: Visitor, InAddress(asked): Asking) -> 
         Err(p) => return failed(p),
     };
     let plain = |m: &clove_index::snippet::Marked| m.iter().map(|(t, _)| t.as_str()).collect::<String>();
-    let hits: Vec<_> = found.hits.iter().map(|h| json!({
-        "url": h.url,
-        "title": plain(&h.title),
-        "text": plain(&h.snippet),
-        "language": h.lang,
-        "published": h.published.map(|d| { let (y, m, d) = day::civil(d); format!("{y:04}-{m:02}-{d:02}") }),
-        "trackers": h.trackers,
-        "reasons": h.reasons.iter().map(|(why, by)| json!({ "why": why, "factor": by })).collect::<Vec<_>>(),
-    })).collect();
-    let answer = answer::answer(&asked.q).map(|a| json!({ "kind": a.kind, "question": a.question, "answer": a.answer }));
-    (open, Json(json!({
-        "total": found.total, "page": asked.page() + 1, "more": found.more,
-        "spelling": found.spelling, "answer": answer, "results": hits,
-    }))).into_response()
+    let hits: Vec<_> = found
+        .hits
+        .iter()
+        .map(|h| {
+            json!({
+                "url": h.url,
+                "title": plain(&h.title),
+                "text": plain(&h.snippet),
+                "language": h.lang,
+                "published": h.published.map(|d| { let (y, m, d) = day::civil(d); format!("{y:04}-{m:02}-{d:02}") }),
+                "trackers": h.trackers,
+                "reasons": h.reasons.iter().map(|(why, by)| json!({ "why": why, "factor": by })).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let answer =
+        answer::answer(&asked.q).map(|a| json!({ "kind": a.kind, "question": a.question, "answer": a.answer }));
+    (
+        open,
+        Json(json!({
+            "total": found.total, "page": asked.page() + 1, "more": found.more,
+            "spelling": found.spelling, "answer": answer, "results": hits,
+        })),
+    )
+        .into_response()
 }
 
 /// Tells browsers how to search here, so that they can offer to add us.
 async fn opensearch(State(app): Shared, headers: HeaderMap, InAddress(asked): Asking) -> Response {
     let base = app.base(&headers);
-    let search = asked.settings().link("/search", &[("q", "SEARCH")]).replace("SEARCH", "{searchTerms}").replace('&', "&amp;");
+    let search =
+        asked.settings().link("/search", &[("q", "SEARCH")]).replace("SEARCH", "{searchTerms}").replace('&', "&amp;");
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/" xmlns:moz="http://www.mozilla.org/2006/browser/search/">

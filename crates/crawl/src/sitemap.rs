@@ -27,8 +27,14 @@ mod tests {
 
     #[test]
     fn all_forms() {
-        let (urls, index) = parse("<urlset><url><loc> https://a.com/?a=1&amp;b=2 </loc></url><url><loc><![CDATA[https://a.com/x]]></loc></url></urlset>", 10);
-        assert_eq!((urls.len(), urls[0].as_str(), urls[1].as_str(), index), (2, "https://a.com/?a=1&b=2", "https://a.com/x", false));
+        let (urls, index) = parse(
+            "<urlset><url><loc> https://a.com/?a=1&amp;b=2 </loc></url><url><loc><![CDATA[https://a.com/x]]></loc></url></urlset>",
+            10,
+        );
+        assert_eq!(
+            (urls.len(), urls[0].as_str(), urls[1].as_str(), index),
+            (2, "https://a.com/?a=1&b=2", "https://a.com/x", false)
+        );
         assert!(parse("<sitemapindex><sitemap><loc>https://a.com/1.xml</loc></sitemap></sitemapindex>", 10).1);
         assert_eq!(parse("https://a.com/1\nhttps://a.com/2\n", 1).0.len(), 1);
         assert!(parse("<loc>never closed", 5).0.is_empty());

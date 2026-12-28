@@ -5,7 +5,11 @@ use crate::{charset, extract};
 use anyhow::{Context, Result};
 use clove_core::{address, day, page::Page};
 use flate2::bufread::MultiGzDecoder;
-use std::{fs::File, io::{BufRead, BufReader, Read}, path::Path};
+use std::{
+    fs::File,
+    io::{BufRead, BufReader, Read},
+    path::Path,
+};
 
 /// Larger pages are cut off, as in our own crawl.
 const MAX: u64 = crate::fetch::MAX_PAGE as u64;
@@ -96,18 +100,29 @@ mod tests {
     use std::io::Write;
 
     fn record(kind: &str, url: &str, http: &str) -> String {
-        format!("WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Target-URI: {url}\r\nWARC-Date: 2026-11-02T03:04:05Z\r\nContent-Length: {}\r\n\r\n{http}\r\n\r\n", http.len())
+        format!(
+            "WARC/1.0\r\nWARC-Type: {kind}\r\nWARC-Target-URI: {url}\r\nWARC-Date: 2026-11-02T03:04:05Z\r\nContent-Length: {}\r\n\r\n{http}\r\n\r\n",
+            http.len()
+        )
     }
 
     #[test]
     fn takes_only_pages_that_may_be_found() {
-        let page = |extra: &str, title: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n{extra}\r\n<title>{title}</title><p>Some text about it");
+        let page = |extra: &str, title: &str| {
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n{extra}\r\n<title>{title}</title><p>Some text about it"
+            )
+        };
         let records = [
             record("warcinfo", "", "software: x"),
             record("response", "https://a.com/1?utm_source=x", &page("", "One")),
             record("request", "https://a.com/1", "GET / HTTP/1.1"),
             record("response", "https://a.com/2", &page("X-Robots-Tag: noindex\r\n", "Two")),
-            record("response", "https://a.com/3", "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\n\r\n<title>x</title>"),
+            record(
+                "response",
+                "https://a.com/3",
+                "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\n\r\n<title>x</title>",
+            ),
             record("response", "https://a.com/4.pdf", "HTTP/1.1 200 OK\r\nContent-Type: application/pdf\r\n\r\n%PDF"),
             record("response", "http://192.168.0.1/", &page("", "Router")),
             record("response", "https://a.com/5", &page("", "Five")),
@@ -123,7 +138,11 @@ mod tests {
         }
         drop(out);
         let mut found = Vec::new();
-        read(&path, "bot", |p| { found.push(p); Ok(()) }).unwrap();
+        read(&path, "bot", |p| {
+            found.push(p);
+            Ok(())
+        })
+        .unwrap();
         let got: Vec<_> = found.iter().map(|p| (p.url.as_str(), p.title.as_str())).collect();
         assert_eq!(got, [("https://a.com/1", "One"), ("https://a.com/5", "Five")]);
         assert_eq!(found[0].fetched / 86_400, day::parse_day("2026-11-02").unwrap());

@@ -1,6 +1,9 @@
 //! Reads the useful parts out of a page.
 
-use clove_core::{address, day, page::{Link, Page, Signals}};
+use clove_core::{
+    address, day,
+    page::{Link, Page, Signals},
+};
 use scraper::{ElementRef, Html, Node, Selector};
 use std::sync::LazyLock;
 use url::Url;
@@ -11,19 +14,60 @@ const MAX_HEADINGS: usize = 40;
 
 /// Parts that are around the text, not in it.
 const SKIP: &[&str] = &[
-    "script", "style", "noscript", "template", "svg", "canvas", "iframe", "object", "select", "button",
-    "form", "nav", "footer", "aside", "dialog", "head", "video", "audio", "math",
+    "script", "style", "noscript", "template", "svg", "canvas", "iframe", "object", "select", "button", "form", "nav",
+    "footer", "aside", "dialog", "head", "video", "audio", "math",
 ];
 const SKIP_ROLES: &[&str] = &["navigation", "banner", "contentinfo", "search", "complementary", "dialog", "menu"];
 const BLOCKS: &[&str] = &[
-    "p", "div", "br", "li", "ul", "ol", "tr", "td", "th", "table", "section", "article", "h1", "h2", "h3",
-    "h4", "h5", "h6", "pre", "blockquote", "dd", "dt", "figcaption", "main", "header", "hr",
+    "p",
+    "div",
+    "br",
+    "li",
+    "ul",
+    "ol",
+    "tr",
+    "td",
+    "th",
+    "table",
+    "section",
+    "article",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "pre",
+    "blockquote",
+    "dd",
+    "dt",
+    "figcaption",
+    "main",
+    "header",
+    "hr",
 ];
 /// Parts of the names of scripts that show ads or follow people.
 const TRACKERS: &[&str] = &[
-    "googletagmanager.", "google-analytics.", "googlesyndication.", "doubleclick.", "facebook.net", "hotjar.",
-    "criteo.", "taboola.", "outbrain.", "scorecardresearch.", "segment.com", "mixpanel.", "amazon-adsystem.",
-    "adnxs.", "quantserve.", "clarity.ms", "pubmatic.", "rubiconproject.", "chartbeat.", "optimizely.",
+    "googletagmanager.",
+    "google-analytics.",
+    "googlesyndication.",
+    "doubleclick.",
+    "facebook.net",
+    "hotjar.",
+    "criteo.",
+    "taboola.",
+    "outbrain.",
+    "scorecardresearch.",
+    "segment.com",
+    "mixpanel.",
+    "amazon-adsystem.",
+    "adnxs.",
+    "quantserve.",
+    "clarity.ms",
+    "pubmatic.",
+    "rubiconproject.",
+    "chartbeat.",
+    "optimizely.",
 ];
 
 /// What a page says about how it may be used.
@@ -175,9 +219,22 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
 /// True for the pages that servers show to machines in place of the real one.
 pub fn is_gate(page: &Page) -> bool {
     const TITLES: &[&str] = &[
-        "just a moment", "client challenge", "attention required", "access denied", "are you a robot", "403 forbidden",
-        "404 not found", "page not found", "security check", "robot check", "please wait", "verifying your",
-        "ddos-guard", "making sure you're not a bot", "checking your browser", "pardon our interruption",
+        "just a moment",
+        "client challenge",
+        "attention required",
+        "access denied",
+        "are you a robot",
+        "403 forbidden",
+        "404 not found",
+        "page not found",
+        "security check",
+        "robot check",
+        "please wait",
+        "verifying your",
+        "ddos-guard",
+        "making sure you're not a bot",
+        "checking your browser",
+        "pardon our interruption",
     ];
     let title = page.title.to_lowercase();
     // Long pages with such a title are about the subject.
@@ -243,9 +300,9 @@ fn shallow(html: &str) -> &str {
     const DEEPEST: usize = 600;
     // Tags that people often leave open, or that never close.
     const OPEN: &[&[u8]] = &[
-        b"p", b"li", b"br", b"hr", b"img", b"input", b"meta", b"link", b"td", b"th", b"tr", b"dt", b"dd",
-        b"option", b"source", b"wbr", b"col", b"area", b"base", b"embed", b"param", b"track", b"path",
-        b"tbody", b"thead", b"use", b"circle", b"rect", b"line", b"polygon", b"stop", b"ellipse", b"image",
+        b"p", b"li", b"br", b"hr", b"img", b"input", b"meta", b"link", b"td", b"th", b"tr", b"dt", b"dd", b"option",
+        b"source", b"wbr", b"col", b"area", b"base", b"embed", b"param", b"track", b"path", b"tbody", b"thead", b"use",
+        b"circle", b"rect", b"line", b"polygon", b"stop", b"ellipse", b"image",
     ];
     let bytes = html.as_bytes();
     let mut depth = 0usize;
@@ -315,14 +372,53 @@ fn language(text: &str, declared: &str) -> String {
 
 fn two_letters(code: &str) -> &str {
     match code {
-        "eng" => "en", "deu" => "de", "fra" => "fr", "spa" => "es", "por" => "pt", "ita" => "it",
-        "nld" => "nl", "rus" => "ru", "ukr" => "uk", "pol" => "pl", "ces" => "cs", "slk" => "sk",
-        "swe" => "sv", "dan" => "da", "nob" => "no", "fin" => "fi", "hun" => "hu", "ron" => "ro",
-        "bul" => "bg", "ell" => "el", "tur" => "tr", "ara" => "ar", "heb" => "he", "pes" => "fa",
-        "hin" => "hi", "ben" => "bn", "tam" => "ta", "tel" => "te", "mar" => "mr", "guj" => "gu",
-        "kan" => "kn", "mal" => "ml", "pan" => "pa", "urd" => "ur", "cmn" => "zh", "jpn" => "ja",
-        "kor" => "ko", "vie" => "vi", "tha" => "th", "ind" => "id", "cat" => "ca", "hrv" => "hr",
-        "srp" => "sr", "slv" => "sl", "lit" => "lt", "lav" => "lv", "est" => "et",
+        "eng" => "en",
+        "deu" => "de",
+        "fra" => "fr",
+        "spa" => "es",
+        "por" => "pt",
+        "ita" => "it",
+        "nld" => "nl",
+        "rus" => "ru",
+        "ukr" => "uk",
+        "pol" => "pl",
+        "ces" => "cs",
+        "slk" => "sk",
+        "swe" => "sv",
+        "dan" => "da",
+        "nob" => "no",
+        "fin" => "fi",
+        "hun" => "hu",
+        "ron" => "ro",
+        "bul" => "bg",
+        "ell" => "el",
+        "tur" => "tr",
+        "ara" => "ar",
+        "heb" => "he",
+        "pes" => "fa",
+        "hin" => "hi",
+        "ben" => "bn",
+        "tam" => "ta",
+        "tel" => "te",
+        "mar" => "mr",
+        "guj" => "gu",
+        "kan" => "kn",
+        "mal" => "ml",
+        "pan" => "pa",
+        "urd" => "ur",
+        "cmn" => "zh",
+        "jpn" => "ja",
+        "kor" => "ko",
+        "vie" => "vi",
+        "tha" => "th",
+        "ind" => "id",
+        "cat" => "ca",
+        "hrv" => "hr",
+        "srp" => "sr",
+        "slv" => "sl",
+        "lit" => "lt",
+        "lav" => "lv",
+        "est" => "et",
         other => other,
     }
 }
@@ -342,7 +438,9 @@ mod tests {
         let e = x(&format!(
             "<html><head><title> Clove \n tree </title><meta name=description content='About cloves'></head><body>
              <nav>Home Shop</nav><main><h1>Cloves</h1><p>{}</p><script>var x</script><p hidden>secret</p></main>
-             <footer>Copyright</footer></body></html>", LONG.repeat(4)));
+             <footer>Copyright</footer></body></html>",
+            LONG.repeat(4)
+        ));
         assert_eq!(e.page.title, "Clove tree");
         assert_eq!(e.page.description, "About cloves");
         assert_eq!(e.page.headings, ["Cloves"]);

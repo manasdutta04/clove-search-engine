@@ -22,6 +22,7 @@ pub fn run(args: Args) -> Result<()> {
     if args.public.as_ref().is_some_and(|p| !p.starts_with("https://") && !p.starts_with("http://")) {
         bail!("the public address must start with https://");
     }
-    let options = Options { folder: args.folder, listen: args.listen, public: args.public, behind_proxy: args.behind_proxy };
+    let options =
+        Options { folder: args.folder, listen: args.listen, public: args.public, behind_proxy: args.behind_proxy };
     tokio::runtime::Runtime::new()?.block_on(server::serve(options))
 }

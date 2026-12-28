@@ -273,7 +273,8 @@ impl Crawler {
                 }
             }
         }
-        if found.noindex || extract::is_gate(&found.page) || (found.page.title.is_empty() && found.page.body.len() < 50) {
+        if found.noindex || extract::is_gate(&found.page) || (found.page.title.is_empty() && found.page.body.len() < 50)
+        {
             self.counts.skipped.fetch_add(1, Relaxed);
             if found.noindex {
                 self.forget(url);

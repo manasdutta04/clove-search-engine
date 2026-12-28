@@ -1,8 +1,18 @@
 //! The page with results.
 
-use crate::{view, wishes::{Asked, LANGUAGES, Settings, Time}};
-use clove_core::{answer::{self, Answer}, day, shortcut::encode};
-use clove_index::{search::{Hit, PER_PAGE, Results}, snippet::Marked};
+use crate::{
+    view,
+    wishes::{Asked, LANGUAGES, Settings, Time},
+};
+use clove_core::{
+    answer::{self, Answer},
+    day,
+    shortcut::encode,
+};
+use clove_index::{
+    search::{Hit, PER_PAGE, Results},
+    snippet::Marked,
+};
 use maud::{Html, html};
 
 fn marked(text: &Marked) -> Html {
@@ -12,28 +22,33 @@ fn marked(text: &Marked) -> Html {
 pub fn page(asked: &Asked, s: &Settings, found: &Results) -> Html {
     let q = asked.q.trim();
     let answer = if asked.page() == 0 { answer::answer(q) } else { None };
-    view::page(&format!("{q} - Clove Search"), "results", s, html! {
-        header.top {
-            a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (view::mark()) }
-            (view::field(q, s, false))
-        }
-        (filters(q, s))
-        main {
-            h1.unseen { "Results for " (q) }
-            @if let Some(a) = &answer { (answer_box(a)) }
-            @if let Some(better) = &found.spelling {
-                p.note { "Did you mean " (again(better, s)) "?" }
+    view::page(
+        &format!("{q} - Clove Search"),
+        "results",
+        s,
+        html! {
+            header.top {
+                a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (view::mark()) }
+                (view::field(q, s, false))
             }
-            @if found.hits.is_empty() {
-                (nothing(q, s, asked.page() > 0, answer.is_some()))
-            } @else {
-                p.count { (count(found, asked.page())) }
-                ol.hits start=(asked.page() * PER_PAGE + 1) { @for hit in &found.hits { li { (result(hit)) } } }
-                (pager(q, s, asked.page(), found.more))
+            (filters(q, s))
+            main {
+                h1.unseen { "Results for " (q) }
+                @if let Some(a) = &answer { (answer_box(a)) }
+                @if let Some(better) = &found.spelling {
+                    p.note { "Did you mean " (again(better, s)) "?" }
+                }
+                @if found.hits.is_empty() {
+                    (nothing(q, s, asked.page() > 0, answer.is_some()))
+                } @else {
+                    p.count { (count(found, asked.page())) }
+                    ol.hits start=(asked.page() * PER_PAGE + 1) { @for hit in &found.hits { li { (result(hit)) } } }
+                    (pager(q, s, asked.page(), found.more))
+                }
             }
-        }
-        (view::footer(s))
-    })
+            (view::footer(s))
+        },
+    )
 }
 
 /// A link that starts another search. With hidden searches it has to be a form.

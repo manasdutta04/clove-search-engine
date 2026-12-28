@@ -101,10 +101,11 @@ fn is_trap(url: &Url) -> bool {
     let repeated = sorted.windows(3).any(|w| w[0] == w[1] && w[1] == w[2]);
     const FILES: &[&str] = &[
         ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico", ".css", ".js", ".json", ".xml", ".rss", ".zip",
-        ".gz", ".tar", ".7z", ".rar", ".exe", ".dmg", ".iso", ".mp3", ".mp4", ".webm", ".avi", ".mov", ".pdf",
-        ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".epub", ".woff", ".woff2", ".apk", ".deb", ".rpm",
+        ".gz", ".tar", ".7z", ".rar", ".exe", ".dmg", ".iso", ".mp3", ".mp4", ".webm", ".avi", ".mov", ".pdf", ".doc",
+        ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".epub", ".woff", ".woff2", ".apk", ".deb", ".rpm",
     ];
-    const PLACES: &[&str] = &["login", "signin", "signup", "register", "cart", "checkout", "logout", "wp-admin", "cgi-bin"];
+    const PLACES: &[&str] =
+        &["login", "signin", "signup", "register", "cart", "checkout", "logout", "wp-admin", "cgi-bin"];
     parts.len() > 12
         || repeated
         || FILES.iter().any(|f| path.ends_with(f))
@@ -341,7 +342,9 @@ mod tests {
             f.add(&u(&format!("https://h{i}.b.com/")), None);
         }
         assert_eq!((f.waiting(), f.hosts()), (4, 3));
-        for bad in ["https://c.com/a/b/a/b/a/b", "https://c.com/x.PDF", "https://c.com/login", "https://c.com/?a&b&c&d&e&f&g"] {
+        for bad in
+            ["https://c.com/a/b/a/b/a/b", "https://c.com/x.PDF", "https://c.com/login", "https://c.com/?a&b&c&d&e&f&g"]
+        {
             assert!(!f.add(&u(bad), None), "{bad}");
         }
     }

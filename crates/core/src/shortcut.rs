@@ -63,9 +63,20 @@ pub const ALL: &[Shortcut] = shortcuts! {
 
 /// Longer names for the same shortcuts.
 const ALIASES: &[(&str, &str)] = &[
-    ("amazon", "a"), ("bing", "b"), ("docker", "dh"), ("ebay", "e"), ("github", "gh"),
-    ("google", "g"), ("maps", "gm"), ("reddit", "r"), ("wiki", "w"), ("wikipedia", "w"),
-    ("wayback", "wb"), ("youtube", "yt"), ("duckduckgo", "ddg"), ("d", "ddg"),
+    ("amazon", "a"),
+    ("bing", "b"),
+    ("docker", "dh"),
+    ("ebay", "e"),
+    ("github", "gh"),
+    ("google", "g"),
+    ("maps", "gm"),
+    ("reddit", "r"),
+    ("wiki", "w"),
+    ("wikipedia", "w"),
+    ("wayback", "wb"),
+    ("youtube", "yt"),
+    ("duckduckgo", "ddg"),
+    ("d", "ddg"),
 ];
 
 fn find(key: &str) -> Option<&'static Shortcut> {
@@ -78,9 +89,7 @@ fn find(key: &str) -> Option<&'static Shortcut> {
 pub fn target(search: &str) -> Option<String> {
     let words: Vec<&str> = search.split_whitespace().collect();
     let last = words.len().checked_sub(1)?;
-    let (at, shortcut) = [0, last]
-        .into_iter()
-        .find_map(|i| Some((i, find(words[i].strip_prefix('!')?)?)))?;
+    let (at, shortcut) = [0, last].into_iter().find_map(|i| Some((i, find(words[i].strip_prefix('!')?)?)))?;
     let rest: Vec<&str> = words.iter().enumerate().filter(|(i, _)| *i != at).map(|(_, w)| *w).collect();
     if rest.is_empty() {
         return Some(shortcut.home.to_string());

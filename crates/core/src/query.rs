@@ -36,11 +36,8 @@ struct Token {
 const FILTERS: &[&str] = &["site", "intitle", "inurl", "lang", "after", "before"];
 
 fn tokens(input: &str) -> Vec<Token> {
-    let chars: Vec<char> = input
-        .chars()
-        .take(MAX_CHARS)
-        .map(|c| if matches!(c, '“' | '”' | '„' | '«' | '»') { '"' } else { c })
-        .collect();
+    let chars: Vec<char> =
+        input.chars().take(MAX_CHARS).map(|c| if matches!(c, '“' | '”' | '„' | '«' | '»') { '"' } else { c }).collect();
     let mut out = Vec::new();
     let mut i = 0;
     while i < chars.len() {
@@ -171,7 +168,10 @@ mod tests {
 
     #[test]
     fn colons_dashes_and_open_quotes_are_just_text() {
-        assert_eq!(Query::parse("std::vec e-mail - 10:30 site:").words, v(&["std::vec", "e-mail", "-", "10:30", "site:"]));
+        assert_eq!(
+            Query::parse("std::vec e-mail - 10:30 site:").words,
+            v(&["std::vec", "e-mail", "-", "10:30", "site:"])
+        );
         assert_eq!(Query::parse("\"never closed").phrases, v(&["never closed"]));
         assert_eq!(Query::parse("“curly quotes”").phrases, v(&["curly quotes"]));
     }
