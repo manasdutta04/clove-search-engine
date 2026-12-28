@@ -3,7 +3,12 @@
 //! The first pass over the pages gathers what can only be known from all of them together: links,
 //! link texts, copies and words. The second pass writes the index.
 
-use crate::{facts::Facts, graph::Graph, quality, schema, suggest, texts, tokens, twins};
+use crate::{
+    facts::Facts,
+    farms::{self, Suspect},
+    graph::Graph,
+    quality, schema, suggest, texts, tokens, twins,
+};
 use anyhow::{Context, Result, bail};
 use clove_core::{address, page::Page};
 use clove_crawl::store;
@@ -22,7 +27,7 @@ use std::{
 use tantivy::{Index, TantivyDocument};
 use url::Url;
 
-fn hash(value: &str) -> u64 {
+pub(crate) fn hash(value: &str) -> u64 {
     let mut h = DefaultHasher::new();
     value.hash(&mut h);
     h.finish()
@@ -199,16 +204,26 @@ fn each_file(files: &[PathBuf], work: impl Fn(u32, &Path) -> Result<()> + Sync) 
 }
 
 /// Where the newest copy of each page is. Older copies must not count for anything: their links
-/// may be gone, and the page itself too.
+/// may be gone, and the page itself too. Link farms are left out as well.
 fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
     let all: Mutex<HashMap<u64, Place>> = Mutex::default();
+    let sites: Mutex<HashSet<u64>> = Mutex::default();
+    let suspects: Mutex<Vec<Suspect>> = Mutex::default();
     each_file(files, |number, file| {
-        let mut found = Vec::new();
+        let (mut found, mut hosts, mut looks) = (Vec::new(), HashSet::new(), Vec::new());
         for (line, page) in store::read(file)?.enumerate() {
             let Some(url) = address::clean(&page.url) else { continue };
             let place = Place { file: number, line: line as u32, fetched: page.fetched, gone: page.gone };
-            found.push((hash(&address::same_page_key(&url)), place));
+            let key = hash(&address::same_page_key(&url));
+            hosts.insert(farms::site_of(&url));
+            if let Some(look) = farms::suspect(&page, &url, key) {
+                tracing::debug!("the shape of a link farm: {key} {url}");
+                looks.push(look);
+            }
+            found.push((key, place));
         }
+        sites.lock().unwrap_or_else(|e| e.into_inner()).extend(hosts);
+        suspects.lock().unwrap_or_else(|e| e.into_inner()).extend(looks);
         let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
         for (key, place) in found {
             let order = |p: &Place| (p.fetched, p.file, p.line);
@@ -219,7 +234,11 @@ fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
         Ok(())
     })?;
     let mut all = all.into_inner().unwrap_or_else(|e| e.into_inner());
-    all.retain(|_, p| !p.gone);
+    let suspects = suspects.into_inner().unwrap_or_else(|e| e.into_inner());
+    let farms = farms::farms(&suspects, &sites.into_inner().unwrap_or_else(|e| e.into_inner()));
+    all.retain(|key, p| !p.gone && !farms.contains(key));
+    farms.iter().for_each(|key| tracing::debug!("a link farm: {key}"));
+    tracing::info!("left out {} pages of link farms", farms.len());
     Ok(all)
 }
 

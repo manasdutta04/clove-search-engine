@@ -46,6 +46,10 @@ This is known before anybody searches: `(1 + 0.6 a + 0.5 v + 0.25 i + 0.5 m) × 
 The first choice of pages uses the standing to the power of 0.75, so that a well known site does not
 win over a page that fits better.
 
+Link farms are not in the index at all, and their links do not count. A page belongs to one if it has no
+link to another page of its own site, links to 15 or more other sites, and most of those that we know
+have the same shape. Language and topic play no part. See [farms.rs](../crates/index/src/farms.rs).
+
 ## 3. A closer look at the best 300
 
 | What | Factor |
