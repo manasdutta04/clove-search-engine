@@ -86,6 +86,28 @@ fn old_pages(folder: &Path, before: i64) -> Result<HashSet<String>> {
     Ok(newest.into_iter().filter(|(_, (fetched, gone))| *fetched < before && !gone).map(|(url, _)| url).collect())
 }
 
+/// A new frontier. If there are pages without one, because the last crawl was killed, it learns
+/// from them what we have and where they lead.
+fn recover(options: &Options, files: &[PathBuf]) -> Result<Frontier> {
+    let mut frontier = Frontier::new(options.limits);
+    let mut links = Vec::new();
+    for file in files {
+        for page in store::read(file)? {
+            let Some(url) = address::clean(&page.url) else { continue };
+            frontier.have(&url);
+            let from = url.host_str().unwrap_or("").to_string();
+            links.extend(page.links.into_iter().filter(|l| !l.nofollow).map(|l| (l.url, from.clone())));
+        }
+    }
+    // Only now, when every page we have is known.
+    for (link, from) in links {
+        if let Some(target) = address::clean(&link).filter(|u| options.allow_private || crate::guard::may_visit(u)) {
+            frontier.add(&target, Some(&from));
+        }
+    }
+    Ok(frontier)
+}
+
 impl Crawler {
     /// Goes on with the crawl in the folder, or starts one.
     pub fn open(options: Options) -> Result<Arc<Crawler>> {
@@ -95,7 +117,7 @@ impl Crawler {
             let file = BufReader::new(File::open(&saved)?);
             serde_json::from_reader(BufReader::new(GzDecoder::new(file))).context("the saved crawl is damaged")?
         } else {
-            Frontier::new(options.limits)
+            recover(&options, &store::segments(&options.folder.join("pages"))?)?
         };
         frontier.wake();
         let known = match options.refresh {
@@ -149,6 +171,15 @@ impl Crawler {
             let me = self.clone();
             workers.spawn(async move { me.work(end).await });
         }
+        // Save now and then, so that a crash or a power cut costs a few minutes at most.
+        let me = self.clone();
+        let saver = tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(Duration::from_secs(120)).await;
+                let me = me.clone();
+                let _ = tokio::task::spawn_blocking(move || me.checkpoint()).await;
+            }
+        });
         // The first worker that ends does so because the crawl is over. Slow servers do not get
         // to hold up the end.
         let mut patience = Duration::from_secs(u64::MAX / 4);
@@ -159,8 +190,18 @@ impl Crawler {
             }
         }
         workers.shutdown().await;
+        saver.abort();
+        let _ = saver.await;
         lock(&self.store).close()?;
         self.save(&self.options.folder.join("frontier.json.gz"))
+    }
+
+    fn checkpoint(&self) {
+        // Pages first: a page that is known but not kept would be lost for good.
+        let done = lock(&self.store).close().and_then(|()| self.save(&self.options.folder.join("frontier.json.gz")));
+        if let Err(e) = done {
+            tracing::error!("cannot save the crawl: {e:#}");
+        }
     }
 
     fn save(&self, path: &Path) -> Result<()> {

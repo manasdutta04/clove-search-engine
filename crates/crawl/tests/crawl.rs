@@ -1,6 +1,6 @@
 //! Crawls a small web on this machine and checks the manners of the crawler.
 
-use clove_core::page::Page;
+use clove_core::page::{Link, Page};
 use clove_crawl::{
     crawler::{Crawler, Options},
     frontier::Limits,
@@ -112,6 +112,22 @@ async fn is_polite_and_complete() {
     again.seed([Url::parse(&base).unwrap()]);
     again.run().await.unwrap();
     assert_eq!(again.counts.stored.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn goes_on_from_the_pages_if_the_queue_was_lost() {
+    let (base, visits) = serve().await;
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let mut before = store::Store::open(&dir.path().join("pages")).unwrap();
+        let links = ["/a", "/b"].map(|p| Link { url: format!("{base}{p}"), ..Link::default() }).to_vec();
+        before.add(&Page { url: format!("{base}/"), title: "Front".into(), links, ..Page::default() }).unwrap();
+        before.add(&Page { url: format!("{base}/a"), title: "A".into(), ..Page::default() }).unwrap();
+    }
+    let crawler = Crawler::open(options(dir.path())).unwrap();
+    crawler.run().await.unwrap();
+    let paths: Vec<String> = visits.lock().unwrap().iter().map(|v| v.0.clone()).collect();
+    assert_eq!(paths, ["/robots.txt", "/b"]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
