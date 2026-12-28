@@ -1,3 +1,4 @@
+pub mod facts;
 pub mod graph;
 pub mod quality;
 pub mod schema;
