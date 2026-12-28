@@ -171,6 +171,18 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
     }
 }
 
+/// True for the pages that servers show to machines in place of the real one.
+pub fn is_gate(page: &Page) -> bool {
+    const TITLES: &[&str] = &[
+        "just a moment", "client challenge", "attention required", "access denied", "are you a robot", "403 forbidden",
+        "404 not found", "page not found", "security check", "robot check", "please wait", "verifying your",
+        "ddos-guard", "making sure you're not a bot", "checking your browser", "pardon our interruption",
+    ];
+    let title = page.title.to_lowercase();
+    // Long pages with such a title are about the subject.
+    page.body.len() < 1500 && TITLES.iter().any(|t| title.starts_with(t))
+}
+
 #[derive(Default)]
 struct Meta {
     description: String,
@@ -368,6 +380,12 @@ mod tests {
     fn canonical_only_inside_the_site() {
         assert_eq!(x("<link rel=canonical href='/real'>").canonical.unwrap().as_str(), "https://www.a.com/real");
         assert!(x("<link rel=canonical href='https://bank.com/'>").canonical.is_none());
+    }
+
+    #[test]
+    fn gates_are_not_pages() {
+        assert!(is_gate(&x("<title>Just a moment...</title><p>Checking").page));
+        assert!(!is_gate(&x(&format!("<title>Access denied: a history of locks</title><p>{}", LONG.repeat(20))).page));
     }
 
     #[test]
