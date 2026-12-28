@@ -240,7 +240,8 @@ fn article(title: &str, source: &str, lang: &str) -> Option<Page> {
         title: title.to_string(),
         description: wikitext::short_description(source),
         body,
-        lang: lang.to_string(),
+        // The Wikipedia in simple English is the only one whose name is not a language.
+        lang: if lang == "simple" { "en" } else { lang }.to_string(),
         links: site.into_iter().map(|s| Link { url: s.into(), text: title.into(), nofollow: false }).collect(),
         // Holds the length until the choice is made.
         mentions: source.len() as u32,

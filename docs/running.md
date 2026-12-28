@@ -36,6 +36,21 @@ A server that is running notices the new index by itself and switches to it.
 `clove-search import file.warc.gz` takes the pages of a web archive, for example from
 [Common Crawl](https://commoncrawl.org/get-started). Read their terms first.
 
+## Wikipedia
+
+`clove-search wikipedia` takes the 300,000 best known articles from the files that Wikipedia publishes
+for reuse, so its servers do not have to be crawled. The English file is 27 GB. It is read as it comes
+and never kept, but the first pass needs about 6 GB of disk until the choice is made. A connection that
+breaks is taken up again.
+
+```
+clove-search wikipedia --lang en
+clove-search index --crawl data/crawl --crawl data/wikipedia/pages
+```
+
+`--lang simple` is a good start: it is seventy times smaller. The texts are under
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so the source has to stay with them.
+
 ## On a server
 
 ```
