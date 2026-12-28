@@ -23,10 +23,14 @@ fn is_unspaced(c: char) -> bool {
 
 /// Lower case, without accents, and in the singular: `Cafés` becomes `cafe`.
 pub fn normal(word: &str) -> String {
-    let mut out: String = word.nfkd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect();
-    out = out.replace('ß', "ss").replace('ø', "o").replace('æ', "ae").replace('ł', "l");
+    let mut out = plain(word);
     singular(&mut out);
     out
+}
+
+fn plain(word: &str) -> String {
+    let out: String = word.nfkd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect();
+    out.replace('ß', "ss").replace('ø', "o").replace('æ', "ae").replace('ł', "l")
 }
 
 /// Harman's S-stemmer. It is weak on purpose: a stronger one would make "universe" and
@@ -102,6 +106,15 @@ pub fn split(text: &str) -> Vec<Token> {
     out
 }
 
+/// A name as one word. Only its end may be put in the singular: `Atlas Obscura` has to be the same
+/// as the `atlasobscura` of an address, where nobody can see that `atlas` is a word.
+pub fn name(text: &str) -> String {
+    let words = split(text).into_iter().map(|t| plain(&text[t.offset_from..t.offset_to]).replace(['\'', '’'], ""));
+    let mut out: String = words.collect();
+    singular(&mut out);
+    out
+}
+
 /// Only the words.
 pub fn words(text: &str) -> Vec<String> {
     split(text).into_iter().map(|t| t.text).collect()
@@ -143,6 +156,19 @@ impl TokenStream for Stream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_are_the_same_with_and_without_spaces() {
+        for (spaced, joined) in [
+            ("Atlas Obscura", "atlasobscura"),
+            ("Simply Recipes", "simplyrecipes"),
+            ("McDonald's", "mcdonalds"),
+            ("Pokémon", "pokemon"),
+        ] {
+            assert_eq!(name(spaced), name(joined));
+        }
+        assert_ne!(name("C++"), name("C"));
+    }
 
     #[test]
     fn words_of_a_text() {

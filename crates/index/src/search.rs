@@ -253,7 +253,7 @@ impl Searcher {
         }
         // Without this, the front page of a large site is lost among its own pages, which all
         // have the name of the site in their titles.
-        let joined = words.concat();
+        let joined = tokens::name(&query.words.join(" "));
         if !joined.is_empty() {
             let named = ConstScoreQuery::new(self.word(f.names, &joined), w.named);
             all.push((Occur::Should, Box::new(named)));
@@ -338,7 +338,7 @@ impl Searcher {
         let mut wanted: Vec<String> = words.to_vec();
         wanted.extend(query.phrases.iter().flat_map(|p| tokens::words(p)));
         let meaning: Vec<&String> = wanted.iter().filter(|w| !tokens::is_common(w)).collect();
-        let joined = wanted.concat();
+        let joined = tokens::name(&query.words.iter().chain(&query.phrases).cloned().collect::<Vec<_>>().join(" "));
         for c in found.iter_mut() {
             let title = tokens::words(crate::suggest::title_name(&c.title));
             let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();

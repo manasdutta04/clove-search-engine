@@ -267,7 +267,7 @@ fn copies(g: &Gathered, authority: &HashMap<String, f32>) -> HashSet<u64> {
 /// `github` for `github.com`, as one word in the form that searches have too.
 pub fn site_name(host: &str) -> String {
     let label = address::site(host).split('.').next().unwrap_or("");
-    tokens::words(&label.replace('-', "")).concat()
+    tokens::name(&label.replace('-', ""))
 }
 
 fn document(
@@ -284,7 +284,7 @@ fn document(
     let anchors = g.anchors.get(&key);
     let mut names: HashMap<String, u32> = HashMap::new();
     for (text, _) in anchors.into_iter().flatten() {
-        *names.entry(tokens::words(text).concat()).or_default() += 1;
+        *names.entry(tokens::name(text)).or_default() += 1;
     }
     let mut names: Vec<(String, u32)> =
         names.into_iter().filter(|(n, c)| *c >= 2 && (2..=60).contains(&n.len())).collect();
