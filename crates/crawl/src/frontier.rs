@@ -57,6 +57,9 @@ pub struct Frontier {
     hosts: HashMap<String, Host>,
     sites: HashMap<String, u32>,
     seen: HashSet<u64>,
+    /// Exact addresses that were visited again after a move.
+    #[serde(default)]
+    moved: HashSet<u64>,
     counter: u64,
     pub visited: u64,
     #[serde(skip)]
@@ -166,6 +169,25 @@ impl Frontier {
         true
     }
 
+    /// Follows a move from one address to another. Many sites move `/x` to `/x/`, or to a host
+    /// with `www.`. That is the same page for us, so it would count as seen, but it still needs
+    /// a visit. It gets one, and no more, so that two addresses cannot send us in circles.
+    pub fn follow(&mut self, from: &Url, to: &Url) -> bool {
+        if address::same_page_key(from) != address::same_page_key(to) {
+            return self.add(to, from.host_str());
+        }
+        if from == to || !self.moved.insert(hash(to.as_str())) {
+            return false;
+        }
+        self.seen.remove(&hash(&address::same_page_key(to)));
+        self.add(to, from.host_str())
+    }
+
+    /// Notes that we have this page, so that it is not visited. Returns whether that is news.
+    pub fn have(&mut self, url: &Url) -> bool {
+        self.seen.insert(hash(&address::same_page_key(url)))
+    }
+
     /// Puts a host among those that are ready, if it has something to visit.
     fn list(&mut self, name: &str) {
         let Some(host) = self.hosts.get_mut(name) else { return };
@@ -261,6 +283,18 @@ mod tests {
         assert!(f.add(&u("https://a.com/x"), None));
         assert!(!f.add(&u("http://www.a.com/x/"), None));
         assert_eq!(f.waiting(), 1);
+    }
+
+    #[test]
+    fn moves_to_another_form_of_the_same_page_are_followed_once() {
+        let mut f = Frontier::default();
+        f.add(&u("https://www.a.com/x"), None);
+        assert!(f.follow(&u("https://www.a.com/x"), &u("https://a.com/x/")));
+        assert!(f.follow(&u("https://a.com/x/"), &u("https://www.a.com/x")));
+        assert!(!f.follow(&u("https://www.a.com/x"), &u("https://a.com/x/")));
+        assert!(f.follow(&u("https://a.com/x"), &u("https://b.com/")));
+        assert!(!f.follow(&u("https://a.com/x"), &u("https://b.com/")));
+        assert!(f.have(&u("https://c.com/")) && !f.add(&u("https://c.com/"), None));
     }
 
     #[test]
