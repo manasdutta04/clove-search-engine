@@ -3,6 +3,9 @@ use clap::{Parser, Subcommand};
 
 mod crawl;
 mod index;
+mod measure;
+mod serve;
+mod visit;
 
 /// A private, neutral web search engine with its own index.
 #[derive(Parser)]
@@ -16,10 +19,16 @@ struct Program {
 enum Command {
     /// Visit pages and keep them. Goes on where the last crawl in the folder ended.
     Crawl(crawl::Args),
+    /// Show what the crawler sees on one page.
+    Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
     Index(index::Build),
     /// Search from the command line.
     Find(index::Find),
+    /// Run the website.
+    Serve(serve::Args),
+    /// Measure how good the results are, with a list of searches and the pages they should find.
+    Measure(measure::Args),
 }
 
 fn main() -> Result<()> {
@@ -31,7 +40,10 @@ fn main() -> Result<()> {
         .init();
     match Program::parse().command {
         Command::Crawl(args) => crawl::run(args),
+        Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
         Command::Find(args) => index::find(args),
+        Command::Serve(args) => serve::run(args),
+        Command::Measure(args) => measure::run(args),
     }
 }

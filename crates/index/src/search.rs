@@ -110,6 +110,23 @@ impl Searcher {
         self.suggester.complete(typed, most)
     }
 
+    /// Whether the page with exactly this address is in the index.
+    pub fn has_page(&self, address: &str) -> Result<bool> {
+        Ok(self.reader.searcher().doc_freq(&Term::from_field_text(self.fields.url, address))? > 0)
+    }
+
+    /// Whether a page whose address starts like this is in the index.
+    pub fn has_address(&self, start: &str) -> Result<bool> {
+        for segment in self.reader.searcher().segment_readers() {
+            let addresses = segment.inverted_index(self.fields.url)?;
+            let mut found = addresses.terms().range().ge(start).into_stream()?;
+            if found.advance() && found.key().starts_with(start.as_bytes()) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     pub fn search(&self, query: &Query, wishes: &Wishes) -> Result<Results> {
         if query.is_empty() {
             return Ok(Results::default());
