@@ -1,0 +1,9 @@
+[package]
+name = "clove-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+psl = "2.1.284"
+serde = { version = "1.0.230", features = ["derive"] }
+url = "2.5.9"
