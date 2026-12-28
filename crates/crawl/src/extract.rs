@@ -164,6 +164,7 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
             fetched: 0,
             links,
             signals,
+            gone: false,
         },
         noindex,
         nofollow,

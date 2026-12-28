@@ -183,6 +183,16 @@ impl Frontier {
         self.add(to, from.host_str())
     }
 
+    /// Asks for another visit to a page that we have, because it may have changed.
+    pub fn again(&mut self, url: &Url) -> bool {
+        self.seen.remove(&hash(&address::same_page_key(url)));
+        // The page was counted when it was new.
+        if let Some(host) = url.host_str().and_then(|h| self.hosts.get_mut(h)) {
+            host.visited = host.visited.saturating_sub(1);
+        }
+        self.add(url, url.host_str())
+    }
+
     /// Notes that we have this page, so that it is not visited. Returns whether that is news.
     pub fn have(&mut self, url: &Url) -> bool {
         self.seen.insert(hash(&address::same_page_key(url)))
@@ -295,6 +305,17 @@ mod tests {
         assert!(f.follow(&u("https://a.com/x"), &u("https://b.com/")));
         assert!(!f.follow(&u("https://a.com/x"), &u("https://b.com/")));
         assert!(f.have(&u("https://c.com/")) && !f.add(&u("https://c.com/"), None));
+    }
+
+    #[test]
+    fn a_full_host_can_still_be_refreshed() {
+        let mut f = Frontier::new(Limits { pages_per_host: 1, ..Limits::default() });
+        let now = Instant::now();
+        f.add(&u("https://a.com/x"), None);
+        visit(&mut f, now);
+        f.finish("a.com", true, now);
+        assert!(f.again(&u("https://a.com/x")));
+        assert_eq!(visit(&mut f, now).as_deref(), Some("https://a.com/x"));
     }
 
     #[test]

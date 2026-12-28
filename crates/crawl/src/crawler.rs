@@ -6,13 +6,13 @@ use crate::{
     frontier::{Frontier, Limits, Next},
     robots::{self, Robots},
     sitemap,
-    store::Store,
+    store::{self, Store},
 };
 use anyhow::{Context, Result};
-use clove_core::address;
+use clove_core::{address, page::Page};
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs::File,
     io::{BufReader, BufWriter, Write},
     path::{Path, PathBuf},
@@ -39,6 +39,8 @@ pub struct Options {
     /// Shortest rest of a host between two visits.
     pub rest: Duration,
     pub limits: Limits,
+    /// Visit pages again that are older than this.
+    pub refresh: Option<Duration>,
     /// Only for tests against a server on this machine.
     pub allow_private: bool,
 }
@@ -59,6 +61,8 @@ pub struct Crawler {
     store: Mutex<Store>,
     pub counts: Counts,
     stop: AtomicBool,
+    /// Pages that we visit again. If one is gone, the index has to hear about it.
+    known: HashSet<String>,
 }
 
 /// A worker that panicked must not stop the others.
@@ -68,6 +72,18 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// Addresses of the pages whose newest copy is older than `before`.
+fn old_pages(folder: &Path, before: i64) -> Result<HashSet<String>> {
+    let mut newest: HashMap<String, (i64, bool)> = HashMap::new();
+    for file in store::segments(folder)? {
+        for page in store::read(&file)? {
+            let entry = newest.entry(page.url).or_insert((page.fetched, page.gone));
+            *entry = (*entry).max((page.fetched, page.gone));
+        }
+    }
+    Ok(newest.into_iter().filter(|(_, (fetched, gone))| *fetched < before && !gone).map(|(url, _)| url).collect())
 }
 
 impl Crawler {
@@ -82,6 +98,13 @@ impl Crawler {
             Frontier::new(options.limits)
         };
         frontier.wake();
+        let known = match options.refresh {
+            Some(age) => old_pages(&options.folder.join("pages"), now() - age.as_secs() as i64)?,
+            None => HashSet::new(),
+        };
+        for url in known.iter().filter_map(|u| address::clean(u)) {
+            frontier.again(&url);
+        }
         Ok(Arc::new(Crawler {
             fetcher: Fetcher::new(&options.agent, options.allow_private)?,
             options,
@@ -90,6 +113,7 @@ impl Crawler {
             store: Mutex::new(store),
             counts: Counts::default(),
             stop: AtomicBool::new(false),
+            known,
         }))
     }
 
@@ -183,6 +207,7 @@ impl Crawler {
         let path = &url[url::Position::BeforePath..url::Position::AfterQuery];
         if !robots.allows(path) {
             self.counts.blocked.fetch_add(1, Relaxed);
+            self.forget(url);
             // We did not ask the server for anything, so the next address can follow at once.
             return (true, rest);
         }
@@ -200,8 +225,11 @@ impl Crawler {
                 self.counts.failed.fetch_add(1, Relaxed);
                 (false, Some(Duration::from_secs(seconds.unwrap_or(60).clamp(10, 600))))
             }
-            Ok(Got::Nothing(_)) => {
+            Ok(Got::Nothing(status)) => {
                 self.counts.skipped.fetch_add(1, Relaxed);
+                if matches!(status, 404 | 410) {
+                    self.forget(url);
+                }
                 (true, rest)
             }
             Err(e) => {
@@ -247,17 +275,30 @@ impl Crawler {
         }
         if found.noindex || extract::is_gate(&found.page) || (found.page.title.is_empty() && found.page.body.len() < 50) {
             self.counts.skipped.fetch_add(1, Relaxed);
+            if found.noindex {
+                self.forget(url);
+            }
             return;
         }
         found.page.fetched = now();
-        match lock(&self.store).add(&found.page) {
-            Ok(()) => {
-                self.counts.stored.fetch_add(1, Relaxed);
-            }
-            Err(e) => {
-                tracing::error!("cannot store pages: {e:#}");
-                self.stop();
-            }
+        if self.keep(&found.page) {
+            self.counts.stored.fetch_add(1, Relaxed);
+        }
+    }
+
+    fn keep(&self, page: &Page) -> bool {
+        let kept = lock(&self.store).add(page);
+        if let Err(e) = &kept {
+            tracing::error!("cannot store pages: {e:#}");
+            self.stop();
+        }
+        kept.is_ok()
+    }
+
+    /// Notes that a page we had must leave the index.
+    fn forget(&self, url: &Url) {
+        if self.known.contains(url.as_str()) {
+            self.keep(&Page { url: url.to_string(), fetched: now(), gone: true, ..Page::default() });
         }
     }
 

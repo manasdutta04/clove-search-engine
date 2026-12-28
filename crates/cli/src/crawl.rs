@@ -32,6 +32,9 @@ pub struct Args {
     /// Most pages from one host
     #[arg(long, default_value_t = 1000)]
     pages_per_host: u32,
+    /// Also visit pages again that are older than this many days
+    #[arg(long)]
+    refresh_days: Option<u64>,
 }
 
 pub fn run(args: Args) -> Result<()> {
@@ -62,6 +65,7 @@ pub fn run(args: Args) -> Result<()> {
         time: Duration::from_secs(args.minutes * 60),
         rest: Duration::from_secs_f32(args.rest),
         limits: Limits { pages_per_host: args.pages_per_host, ..Limits::default() },
+        refresh: args.refresh_days.map(|d| Duration::from_secs(d * 86_400)),
         allow_private: false,
     };
     tokio::runtime::Runtime::new()?.block_on(async {

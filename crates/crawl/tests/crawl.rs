@@ -1,6 +1,7 @@
 //! Crawls a small web on this machine and checks the manners of the crawler.
 
 use clove_crawl::{crawler::{Crawler, Options}, frontier::Limits, store};
+use clove_core::page::Page;
 use std::{sync::{Arc, Mutex}, time::{Duration, Instant}};
 use tokio::{io::{AsyncReadExt, AsyncWriteExt}, net::TcpListener};
 use url::Url;
@@ -54,6 +55,7 @@ fn options(folder: &std::path::Path) -> Options {
         time: Duration::from_secs(20),
         rest: Duration::from_millis(150),
         limits: Limits::default(),
+        refresh: None,
         allow_private: true,
     }
 }
@@ -85,6 +87,25 @@ async fn is_polite_and_complete() {
     again.seed([Url::parse(&base).unwrap()]);
     again.run().await.unwrap();
     assert_eq!(again.counts.stored.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn refreshes_old_pages_and_notes_those_that_are_gone() {
+    let (base, _) = serve().await;
+    let dir = tempfile::tempdir().unwrap();
+    let pages = dir.path().join("pages");
+    {
+        let mut before = store::Store::open(&pages).unwrap();
+        for path in ["/a", "/vanished", "/secret", "/hidden"] {
+            before.add(&Page { url: format!("{base}{path}"), title: "Old".into(), fetched: 1, ..Page::default() }).unwrap();
+        }
+    }
+    let crawler = Crawler::open(Options { refresh: Some(Duration::from_secs(60)), ..options(dir.path()) }).unwrap();
+    crawler.run().await.unwrap();
+    let files = store::segments(&pages).unwrap();
+    let mut new: Vec<(String, bool)> = store::read(&files[1]).unwrap().map(|p| (p.url.replace(&base, ""), p.gone)).collect();
+    new.sort();
+    assert_eq!(new, [("/a".into(), false), ("/hidden".into(), true), ("/secret".into(), true), ("/vanished".into(), true)]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
