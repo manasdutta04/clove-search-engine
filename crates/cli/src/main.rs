@@ -2,6 +2,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod crawl;
+mod index;
 
 /// A private, neutral web search engine with its own index.
 #[derive(Parser)]
@@ -15,6 +16,10 @@ struct Program {
 enum Command {
     /// Visit pages and keep them. Goes on where the last crawl in the folder ended.
     Crawl(crawl::Args),
+    /// Build a new index from the pages of a crawl, and switch to it.
+    Index(index::Build),
+    /// Search from the command line.
+    Find(index::Find),
 }
 
 fn main() -> Result<()> {
@@ -26,5 +31,7 @@ fn main() -> Result<()> {
         .init();
     match Program::parse().command {
         Command::Crawl(args) => crawl::run(args),
+        Command::Index(args) => index::build(args),
+        Command::Find(args) => index::find(args),
     }
 }
