@@ -26,11 +26,14 @@ async fn serve() -> (String, Visits) {
                 let page = |inside: &str| format!("<title>Page {path}</title><body><p>Some words about cloves and spice.</p>{inside}");
                 let (status, extra, body) = match path.as_str() {
                     "/robots.txt" => ("200 OK", "", "User-agent: *\nDisallow: /secret".to_string()),
-                    "/" => ("200 OK", "", page("<a href=/a>a</a><a href=/secret>s</a><a href=/moved>m</a><a href=/hidden>h</a><a href=/copy>c</a><a rel=nofollow href=/no>n</a>")),
+                    "/" => ("200 OK", "", page("<a href=/a>a</a><a href=/secret>s</a><a href=/moved>m</a><a href=/hidden>h</a><a href=/copy>c</a><a href=/shelf>s</a><a href=/round>r</a><a rel=nofollow href=/no>n</a>")),
                     "/moved" => ("302 Found", "Location: /b\r\n", String::new()),
+                    "/shelf" => ("301 Moved", "Location: /shelf/\r\n", String::new()),
+                    "/round" => ("301 Moved", "Location: /round/\r\n", String::new()),
+                    "/round/" => ("301 Moved", "Location: /round\r\n", String::new()),
                     "/hidden" => ("200 OK", "X-Robots-Tag: noindex\r\n", page("")),
                     "/copy" => ("200 OK", "", page("<link rel=canonical href=/a>")),
-                    "/a" | "/b" | "/secret" | "/no" => ("200 OK", "", page("")),
+                    "/a" | "/b" | "/shelf/" | "/secret" | "/no" => ("200 OK", "", page("")),
                     _ => ("404 Not Found", "", page("")),
                 };
                 let answer = format!("HTTP/1.1 {status}\r\nContent-Type: text/html\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len());
@@ -66,7 +69,7 @@ async fn is_polite_and_complete() {
     let mut stored: Vec<String> = store::segments(&dir.path().join("pages")).unwrap().iter()
         .flat_map(|s| store::read(s).unwrap()).map(|p| p.url.replace(&base, "")).collect();
     stored.sort();
-    assert_eq!(stored, ["/", "/a", "/b"]);
+    assert_eq!(stored, ["/", "/a", "/b", "/shelf/"]);
 
     let visits = visits.lock().unwrap().clone();
     let paths: Vec<&str> = visits.iter().map(|v| v.0.as_str()).collect();

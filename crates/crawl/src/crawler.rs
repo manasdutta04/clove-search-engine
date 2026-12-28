@@ -193,7 +193,7 @@ impl Crawler {
             }
             Ok(Got::Moved(target)) => {
                 self.counts.skipped.fetch_add(1, Relaxed);
-                lock(&self.frontier).add(&target, url.host_str());
+                lock(&self.frontier).follow(url, &target);
                 (true, rest)
             }
             Ok(Got::Busy(seconds)) => {
@@ -232,13 +232,20 @@ impl Crawler {
             if let Some(real) = found.canonical.as_ref()
                 && address::same_page_key(real) != address::same_page_key(url)
             {
-                // The real address gets a visit of its own. This copy is not kept.
-                frontier.add(real, url.host_str());
-                self.counts.skipped.fetch_add(1, Relaxed);
-                return;
+                // Some sites name their front page as the real address of everything.
+                let wrong = real.path() == "/" && url.path().split('/').filter(|p| !p.is_empty()).count() > 1;
+                if !wrong {
+                    // Keep the page under its real address. If we already know that address, this
+                    // is only a copy.
+                    if !frontier.have(real) {
+                        self.counts.skipped.fetch_add(1, Relaxed);
+                        return;
+                    }
+                    found.page.url = real.to_string();
+                }
             }
         }
-        if found.noindex || (found.page.title.is_empty() && found.page.body.len() < 50) {
+        if found.noindex || extract::is_gate(&found.page) || (found.page.title.is_empty() && found.page.body.len() < 50) {
             self.counts.skipped.fetch_add(1, Relaxed);
             return;
         }
