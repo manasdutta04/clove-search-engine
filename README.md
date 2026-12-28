@@ -16,6 +16,18 @@ It works in any browser that lets you choose a search engine.
 4. **Open.** The crawler, the index, the ranking and its weights are all in this repository.
 5. **Works everywhere.** Every page works without JavaScript.
 
+## Try it
+
+```
+cargo build --release
+target/release/clove-search crawl --seeds seeds/general.txt --pages 20000
+target/release/clove-search index
+target/release/clove-search serve
+```
+
+Then open http://localhost:7700. More is in [running it yourself](docs/running.md). There is also an
+[API](docs/api.md).
+
 ## How it fits together
 
 See [architecture](docs/architecture.md).
@@ -27,6 +39,10 @@ See [architecture](docs/architecture.md).
 | `clove-index` | The index, the link graph and the ranking |
 | `clove-web` | The website, the API and the browser integration |
 | `clove-search` | The command line program |
+
+## Helping
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bad results are bugs too, so please report them.
 
 ## License
 
