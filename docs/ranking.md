@@ -13,7 +13,7 @@ Where a word stands decides how much it counts (BM25, times these factors):
 
 | Place | Factor |
 |---|---|
-| Title | 3 |
+| Title | 2.25 |
 | Texts of links from other sites | 2.5 |
 | Address | 1.6 |
 | Headings | 1.4 |
@@ -42,6 +42,9 @@ This is known before anybody searches: `(1 + 0.6 a + 0.5 v + 0.25 i) × q`
 | Repeats itself in its title | 0.6 |
 | No title | 0.6 |
 
+The first choice of pages uses the standing to the power of 0.75, so that a well known site does not
+win over a page that fits better.
+
 ## 3. A closer look at the best 300
 
 | What | Factor |
@@ -62,6 +65,10 @@ page. Pages with nearly the same text are shown once.
 
 - **Why this result** under each result lists the factors that were used.
 - `clove-search find --why your words` does the same on the command line.
+- All weights are in [weights.rs](../crates/index/src/weights.rs). `clove-search measure --set title=3`
+  tries another value, and `--sweep` tries several for each weight.
+- [quality/fresh.txt](../quality/fresh.txt) is a second list. Weights are never tuned with it. It shows
+  whether a change helps in general or only on the first list.
 - `clove-search measure` runs the searches in [quality/searches.txt](../quality/searches.txt) and says
   how often a good page came first. Run it before and after every change to the ranking.
 

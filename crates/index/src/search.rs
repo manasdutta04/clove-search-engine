@@ -12,6 +12,7 @@ use crate::{
     spelling::Speller,
     suggest::Suggester,
     tokens, twins,
+    weights::Weights,
 };
 use anyhow::{Context, Result};
 use clove_core::{address, query::Query};
@@ -43,6 +44,7 @@ pub struct Searcher {
     suggester: Suggester,
     pub stats: Stats,
     pub place: PathBuf,
+    pub weights: Weights,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -112,6 +114,7 @@ impl Searcher {
             suggester: Suggester::new(read_counts(&place.join("suggestions.tsv"))?),
             stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
             place,
+            weights: Weights::default(),
         })
     }
 
@@ -161,7 +164,7 @@ impl Searcher {
             found.extend(loose);
         }
         let total = total.max(found.len());
-        let found = if query.sites.is_empty() { mix(found) } else { found };
+        let found = if query.sites.is_empty() { mix(found, self.weights.same_site) } else { found };
 
         let wanted: HashSet<String> =
             query.visible_words().iter().flat_map(|w| tokens::words(w)).filter(|w| !tokens::is_common(w)).collect();
@@ -188,19 +191,19 @@ impl Searcher {
 
     /// A page has the word if any part of it does. The best part counts, and the others a little.
     fn anywhere(&self, word: &str) -> Box<dyn Lookup> {
-        let f = &self.fields;
+        let (f, w) = (&self.fields, &self.weights);
         let parts = [
-            (f.title, 3.0),
-            (f.anchors, 2.5),
-            (f.headings, 1.4),
-            (f.url_words, 1.6),
-            (f.description, 1.0),
-            (f.body, 1.0),
+            (f.title, w.title),
+            (f.anchors, w.anchors),
+            (f.headings, w.headings),
+            (f.url_words, w.address),
+            (f.description, w.body),
+            (f.body, w.body),
         ];
         let parts = parts
             .into_iter()
             .map(|(field, boost)| Box::new(BoostQuery::new(self.word(field, word), boost)) as Box<dyn Lookup>);
-        Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), 0.25))
+        Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), w.others))
     }
 
     /// Words next to each other, in one of the fields.
@@ -219,7 +222,7 @@ impl Searcher {
     }
 
     fn lookup(&self, query: &Query, words: &[String], wishes: &Wishes, loose: bool) -> BooleanQuery {
-        let f = &self.fields;
+        let (f, w) = (&self.fields, &self.weights);
         let text_fields = [(f.title, 3.0), (f.headings, 1.4), (f.anchors, 2.0), (f.description, 1.0), (f.body, 1.0)];
         let mut all: Vec<(Occur, Box<dyn Lookup>)> = Vec::new();
 
@@ -244,14 +247,15 @@ impl Searcher {
         }
         // Words that stand together on the page as they do in the search.
         for pair in words.windows(2).filter(|p| !p.iter().all(|w| tokens::is_common(w))) {
-            let near = self.together(pair, &[(f.title, 2.0), (f.anchors, 1.0), (f.body, 1.0)], 1);
+            let near =
+                self.together(pair, &[(f.title, w.pair_title), (f.anchors, w.pair_body), (f.body, w.pair_body)], 1);
             all.extend(near.map(|q| (Occur::Should, q)));
         }
         // Without this, the front page of a large site is lost among its own pages, which all
         // have the name of the site in their titles.
         let joined = words.concat();
         if !joined.is_empty() {
-            let named = ConstScoreQuery::new(self.word(f.names, &joined), 15.0);
+            let named = ConstScoreQuery::new(self.word(f.names, &joined), w.named);
             all.push((Occur::Should, Box::new(named)));
         }
         for phrase in &query.phrases {
@@ -298,9 +302,12 @@ impl Searcher {
     ) -> Result<(Vec<Candidate>, usize)> {
         let searcher = self.reader.searcher();
         let lookup = self.lookup(query, words, wishes, loose);
-        let top = TopDocs::with_limit(CANDIDATES).tweak_score(|segment: &SegmentReader| {
+        let power = self.weights.standing;
+        let top = TopDocs::with_limit(CANDIDATES).tweak_score(move |segment: &SegmentReader| {
             let standing = segment.fast_fields().f64("standing").ok().map(|c| c.first_or_default_col(1.0));
-            move |doc: DocId, score: Score| score * standing.as_ref().map_or(1.0, |s| s.get_val(doc) as Score)
+            move |doc: DocId, score: Score| {
+                score * standing.as_ref().map_or(1.0, |s| (s.get_val(doc) as Score).powf(power))
+            }
         });
         let (top, total) = searcher.search(&lookup, &(top, Count))?;
         let f = &self.fields;
@@ -327,6 +334,7 @@ impl Searcher {
     }
 
     fn order(&self, found: &mut [Candidate], query: &Query, words: &[String], wishes: &Wishes) {
+        let w = &self.weights;
         let mut wanted: Vec<String> = words.to_vec();
         wanted.extend(query.phrases.iter().flat_map(|p| tokens::words(p)));
         let meaning: Vec<&String> = wanted.iter().filter(|w| !tokens::is_common(w)).collect();
@@ -335,19 +343,19 @@ impl Searcher {
             let title = tokens::words(crate::suggest::title_name(&c.title));
             let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();
             if !wanted.is_empty() && title == wanted {
-                c.factor(1.6, "its title is exactly the search");
+                c.factor(w.exact_title, "its title is exactly the search");
             } else if !meaning.is_empty() && meaning.iter().all(|w| whole_title.contains(*w)) {
-                c.factor(1.2, "all words are in its title");
+                c.factor(w.words_in_title, "all words are in its title");
             }
             if let Some((_, sites)) = c.facts.names.iter().find(|(name, _)| *name == joined) {
-                let by = 1.0 + 0.8 * ((*sites as f32).ln_1p() / 21f32.ln()).min(1.0);
+                let by = 1.0 + w.called * ((*sites as f32).ln_1p() / 21f32.ln()).min(1.0);
                 c.factor(by, &format!("{sites} other sites call it by these words"));
             }
             if is_name_of(&c.url, &joined) && !joined.is_empty() {
                 // Someone who types the name of a site nearly always wants to go there.
-                let trust = 1.0 + 1.5 * c.facts.authority;
+                let trust = 1.0 + w.front_page_trust * c.facts.authority;
                 if c.facts.home {
-                    c.factor(1.2 * trust, "the front page of the site with this name");
+                    c.factor(w.front_page * trust, "the front page of the site with this name");
                 } else {
                     c.factor(1.0 + 0.2 * c.facts.authority, "on the site with this name");
                 }
@@ -389,7 +397,7 @@ fn is_name_of(url: &Url, joined: &str) -> bool {
 
 /// Puts different sites near the top and leaves out near copies. The third page of one site has
 /// to be clearly better than the first page of another.
-fn mix(found: Vec<Candidate>) -> Vec<Candidate> {
+fn mix(found: Vec<Candidate>, same_site: f32) -> Vec<Candidate> {
     let mut left: Vec<Option<Candidate>> = found.into_iter().map(Some).collect();
     let mut taken: HashMap<String, i32> = HashMap::new();
     let mut prints: Vec<u64> = Vec::new();
@@ -403,7 +411,7 @@ fn mix(found: Vec<Candidate>) -> Vec<Candidate> {
                 break;
             }
             let count = taken.get(address::site(c.url.host_str().unwrap_or(""))).copied().unwrap_or(0);
-            let score = c.score * 0.75f32.powi(count);
+            let score = c.score * same_site.powi(count);
             if best.is_none_or(|(_, s)| score > s) {
                 best = Some((i, score));
             }

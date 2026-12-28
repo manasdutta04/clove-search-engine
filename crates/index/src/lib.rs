@@ -9,3 +9,4 @@ pub mod spelling;
 pub mod suggest;
 pub mod tokens;
 pub mod twins;
+pub mod weights;
