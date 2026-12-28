@@ -1,0 +1,135 @@
+//! Checks the whole site, above all the promises about privacy.
+
+use axum::{Router, body::Body, http::{Request, StatusCode, header}, response::Response};
+use clove_core::page::Page;
+use clove_crawl::store::Store;
+use http_body_util::BodyExt;
+use std::sync::LazyLock;
+use tower::ServiceExt;
+
+static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let mut add = |url: &str, title: &str, body: &str| {
+        store.add(&Page { url: url.into(), title: title.into(), body: body.into(), lang: "en".into(), fetched: 1, ..Page::default() }).unwrap();
+    };
+    add("https://spice.org/clove", "Clove <script>alert(1)</script>", "The clove tree & its <b>flowers</b>.");
+    for n in 0..14 {
+        add(&format!("https://site{n}.com/"), &format!("Saffron {n}"), &format!("saffron number{n}"));
+    }
+    store.close().unwrap();
+    clove_index::build::build(&dir.path().join("pages"), &dir.path().join("index")).unwrap();
+    dir
+});
+
+fn site() -> Router {
+    clove_web::server::router(clove_web::server::Options {
+        folder: FOLDER.path().join("index"),
+        listen: "127.0.0.1:0".parse().unwrap(),
+        public: Some("https://search.example.org/".into()),
+        behind_proxy: true,
+    }).unwrap()
+}
+
+async fn get(path: &str) -> Response {
+    site().oneshot(Request::get(path).body(Body::empty()).unwrap()).await.unwrap()
+}
+
+async fn text(response: Response) -> String {
+    String::from_utf8(response.into_body().collect().await.unwrap().to_bytes().to_vec()).unwrap()
+}
+
+const PAGES: &[&str] = &["/", "/search?q=clove", "/search?q=nothinglikethis", "/about", "/privacy", "/shortcuts", "/settings", "/add", "/nowhere"];
+
+#[tokio::test]
+async fn no_cookies_and_nothing_from_other_servers() {
+    for path in PAGES.iter().chain(&["/style.css", "/search.js", "/suggest?q=cl", "/api/search?q=clove", "/opensearch.xml"]) {
+        let response = get(path).await;
+        let h = response.headers().clone();
+        assert!(!h.contains_key(header::SET_COOKIE), "{path}");
+        assert_eq!(h[header::REFERRER_POLICY], "no-referrer", "{path}");
+        assert!(h[header::CONTENT_SECURITY_POLICY].to_str().unwrap().starts_with("default-src 'none'"), "{path}");
+        let body = text(response).await;
+        for from_others in ["src=\"http", "src=\"//", "url(http", "@import", "localStorage", "sessionStorage", "document.cookie", "indexedDB"] {
+            assert!(!body.contains(from_others), "{path} has {from_others}");
+        }
+        if path.starts_with("/api") || path.starts_with("/suggest") {
+            // Not a page: browsers are told that it is JSON, and never to guess.
+            assert!(h[header::CONTENT_TYPE].to_str().unwrap().contains("json") && h[header::X_CONTENT_TYPE_OPTIONS] == "nosniff");
+            continue;
+        }
+        assert!(!body.contains("<script>") && !body.contains(" style=") && !body.contains(" onclick="), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn results_are_not_kept_in_a_cache() {
+    assert_eq!(get("/search?q=clove").await.headers()[header::CACHE_CONTROL], "no-store");
+    assert_eq!(get("/suggest?q=clove").await.headers()[header::CACHE_CONTROL], "no-store");
+}
+
+#[tokio::test]
+async fn text_from_pages_and_people_cannot_become_code() {
+    let body = text(get("/search?q=clove").await).await;
+    assert!(body.contains("&lt;script&gt;alert(1)") && !body.contains("<script>alert"));
+    let body = text(get("/search?q=%22%3E%3Cimg%20src%3Dx%3E").await).await;
+    assert!(!body.contains("<img"));
+}
+
+#[tokio::test]
+async fn shortcuts_leave_and_searches_stay() {
+    let r = get("/search?q=!w+clove").await;
+    assert_eq!((r.status(), r.headers()[header::LOCATION].to_str().unwrap()), (StatusCode::SEE_OTHER, "https://en.wikipedia.org/w/index.php?search=clove"));
+    assert_eq!(get("/search?q=").await.headers()[header::LOCATION], "/");
+    assert_eq!(get("/nowhere").await.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn hidden_searches_stay_out_of_all_addresses() {
+    let request = Request::post("/search").header(header::CONTENT_TYPE, "application/x-www-form-urlencoded").body(Body::from("q=saffron&hide=on")).unwrap();
+    let body = text(site().oneshot(request).await.unwrap()).await;
+    assert!(body.contains("<b>Saffron</b> 1") && body.contains("Next"));
+    assert!(!body.contains("href=\"/search?q="));
+}
+
+#[tokio::test]
+async fn settings_are_carried_along() {
+    let body = text(get("/search?q=saffron&theme=dark&lang=en").await).await;
+    assert!(body.contains("data-theme=\"dark\""));
+    assert!(body.contains("/search?q=saffron&amp;p=2&amp;lang=en&amp;theme=dark"));
+    assert!(text(get("/settings?safe=off").await).await.contains("https://search.example.org/search?q=%s&amp;safe=off"));
+}
+
+#[tokio::test]
+async fn browsers_can_add_the_engine() {
+    let r = get("/opensearch.xml").await;
+    assert!(r.headers()[header::CONTENT_TYPE].to_str().unwrap().starts_with("application/opensearchdescription+xml"));
+    assert!(text(r).await.contains(r#"template="https://search.example.org/search?q={searchTerms}""#));
+    assert!(text(get("/").await).await.contains("rel=\"search\""));
+    let list: serde_json::Value = serde_json::from_str(&text(get("/suggest?q=saffron%201").await).await).unwrap();
+    assert_eq!(list[0], "saffron 1");
+    assert!(list[1].as_array().unwrap().iter().any(|t| t == "saffron 10"));
+}
+
+#[tokio::test]
+async fn the_api_answers() {
+    let v: serde_json::Value = serde_json::from_str(&text(get("/api/search?q=saffron").await).await).unwrap();
+    assert_eq!((v["total"].as_u64(), v["results"].as_array().unwrap().len(), v["more"].as_bool()), (Some(14), 10, Some(true)));
+    let v: serde_json::Value = serde_json::from_str(&text(get("/api/search?q=6*7").await).await).unwrap();
+    assert_eq!(v["answer"]["answer"], "42");
+}
+
+#[tokio::test]
+async fn floods_are_stopped_for_one_visitor_only() {
+    let site = site();
+    let ask = |ip: &str| {
+        let r = Request::get("/search?q=clove").header("x-forwarded-for", format!("9.9.9.9, {ip}")).body(Body::empty()).unwrap();
+        site.clone().oneshot(r)
+    };
+    let mut stopped = 0;
+    for _ in 0..40 {
+        stopped += u32::from(ask("1.1.1.1").await.unwrap().status() == StatusCode::TOO_MANY_REQUESTS);
+    }
+    assert!((5..=10).contains(&stopped), "{stopped}");
+    assert_eq!(ask("2.2.2.2").await.unwrap().status(), StatusCode::OK);
+}
