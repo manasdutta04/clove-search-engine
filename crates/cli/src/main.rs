@@ -2,6 +2,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod crawl;
+mod import;
 mod index;
 mod measure;
 mod serve;
@@ -19,6 +20,8 @@ struct Program {
 enum Command {
     /// Visit pages and keep them. Goes on where the last crawl in the folder ended.
     Crawl(crawl::Args),
+    /// Take pages from web archives, such as those of Common Crawl.
+    Import(import::Args),
     /// Show what the crawler sees on one page.
     Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
@@ -40,6 +43,7 @@ fn main() -> Result<()> {
         .init();
     match Program::parse().command {
         Command::Crawl(args) => crawl::run(args),
+        Command::Import(args) => import::run(args),
         Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
         Command::Find(args) => index::find(args),

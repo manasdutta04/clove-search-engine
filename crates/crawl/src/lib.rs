@@ -7,3 +7,4 @@ pub mod guard;
 pub mod robots;
 pub mod sitemap;
 pub mod store;
+pub mod warc;
