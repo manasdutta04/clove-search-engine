@@ -45,7 +45,7 @@ breaks is taken up again.
 
 ```
 clove-search wikipedia --lang en
-clove-search index --crawl data/crawl --crawl data/wikipedia/pages
+clove-search index --crawl data/crawl --crawl data/wikipedia
 ```
 
 `--lang simple` is a good start: it is seventy times smaller. The texts are under
