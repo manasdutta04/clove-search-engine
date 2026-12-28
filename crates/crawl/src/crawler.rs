@@ -1,0 +1,293 @@
+//! The crawl itself: many visits at once, each host in peace.
+
+use crate::{
+    charset, extract,
+    fetch::{Fetcher, Got},
+    frontier::{Frontier, Limits, Next},
+    robots::{self, Robots},
+    sitemap,
+    store::Store,
+};
+use anyhow::{Context, Result};
+use clove_core::address;
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use std::{
+    collections::HashMap,
+    fs::File,
+    io::{BufReader, BufWriter, Write},
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, AtomicU64, Ordering::Relaxed},
+    },
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
+use url::Url;
+
+#[derive(Debug, Clone)]
+pub struct Options {
+    pub folder: PathBuf,
+    /// The name that sites use for us in robots.txt.
+    pub name: String,
+    /// The whole User-Agent header.
+    pub agent: String,
+    pub workers: usize,
+    /// Stop after this many stored pages.
+    pub pages: u64,
+    /// Stop after this much time.
+    pub time: Duration,
+    /// Shortest rest of a host between two visits.
+    pub rest: Duration,
+    pub limits: Limits,
+    /// Only for tests against a server on this machine.
+    pub allow_private: bool,
+}
+
+#[derive(Default)]
+pub struct Counts {
+    pub stored: AtomicU64,
+    pub blocked: AtomicU64,
+    pub failed: AtomicU64,
+    pub skipped: AtomicU64,
+}
+
+pub struct Crawler {
+    options: Options,
+    fetcher: Fetcher,
+    frontier: Mutex<Frontier>,
+    robots: Mutex<HashMap<String, Arc<Robots>>>,
+    store: Mutex<Store>,
+    pub counts: Counts,
+    stop: AtomicBool,
+}
+
+/// A worker that panicked must not stop the others.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+impl Crawler {
+    /// Goes on with the crawl in the folder, or starts one.
+    pub fn open(options: Options) -> Result<Arc<Crawler>> {
+        let store = Store::open(&options.folder.join("pages"))?;
+        let saved = options.folder.join("frontier.json.gz");
+        let mut frontier = if saved.exists() {
+            let file = BufReader::new(File::open(&saved)?);
+            serde_json::from_reader(BufReader::new(GzDecoder::new(file))).context("the saved crawl is damaged")?
+        } else {
+            Frontier::new(options.limits)
+        };
+        frontier.wake();
+        Ok(Arc::new(Crawler {
+            fetcher: Fetcher::new(&options.agent, options.allow_private)?,
+            options,
+            frontier: Mutex::new(frontier),
+            robots: Mutex::default(),
+            store: Mutex::new(store),
+            counts: Counts::default(),
+            stop: AtomicBool::new(false),
+        }))
+    }
+
+    pub fn seed(&self, urls: impl IntoIterator<Item = Url>) {
+        let mut frontier = lock(&self.frontier);
+        for url in urls {
+            frontier.add(&url, None);
+        }
+    }
+
+    /// Ends the crawl after the visits that are running.
+    pub fn stop(&self) {
+        self.stop.store(true, Relaxed);
+    }
+
+    pub fn progress(&self) -> String {
+        let f = lock(&self.frontier);
+        format!(
+            "{} stored, {} closed by robots.txt, {} skipped, {} failed, {} waiting on {} hosts",
+            self.counts.stored.load(Relaxed),
+            self.counts.blocked.load(Relaxed),
+            self.counts.skipped.load(Relaxed),
+            self.counts.failed.load(Relaxed),
+            f.waiting(),
+            f.hosts(),
+        )
+    }
+
+    pub async fn run(self: &Arc<Self>) -> Result<()> {
+        let end = Instant::now() + self.options.time;
+        let mut workers = tokio::task::JoinSet::new();
+        for _ in 0..self.options.workers {
+            let me = self.clone();
+            workers.spawn(async move { me.work(end).await });
+        }
+        while let Some(done) = workers.join_next().await {
+            if let Err(e) = done {
+                tracing::error!("a worker stopped: {e}");
+            }
+        }
+        lock(&self.store).close()?;
+        self.save(&self.options.folder.join("frontier.json.gz"))
+    }
+
+    fn save(&self, path: &Path) -> Result<()> {
+        // Write beside the old file first, so that a crash never leaves half a file.
+        let part = path.with_extension("part");
+        let mut out = GzEncoder::new(BufWriter::new(File::create(&part)?), Compression::fast());
+        serde_json::to_writer(&mut out, &*lock(&self.frontier))?;
+        out.finish()?.flush()?;
+        std::fs::rename(&part, path)?;
+        Ok(())
+    }
+
+    async fn work(&self, end: Instant) {
+        loop {
+            let enough = self.counts.stored.load(Relaxed) >= self.options.pages;
+            if enough || self.stop.load(Relaxed) || Instant::now() >= end {
+                return;
+            }
+            let next = lock(&self.frontier).next(Instant::now());
+            match next {
+                Next::Done => return,
+                Next::Wait(time) => tokio::time::sleep(time.min(Duration::from_millis(500))).await,
+                Next::Visit(url) => {
+                    let host = url.host_str().unwrap_or("").to_string();
+                    let started = Instant::now();
+                    let (worked, asked) = self.visit(&url).await;
+                    // A slow server gets a longer rest: it is probably busy.
+                    let rest = asked.unwrap_or_default().max(self.options.rest).max(started.elapsed() * 2);
+                    let rest = rest.min(Duration::from_secs(600));
+                    lock(&self.frontier).finish(&host, worked, Instant::now() + rest);
+                }
+            }
+        }
+    }
+
+    /// Returns whether the host works, and the rest it asked for.
+    async fn visit(&self, url: &Url) -> (bool, Option<Duration>) {
+        let robots = self.robots(url).await;
+        let rest = robots.delay.map(|d| Duration::from_secs_f32(d.min(600.0)));
+        if robots.delay.is_some_and(|d| d > 120.0) {
+            // It would take days to read this site, so it does not want to be read.
+            lock(&self.frontier).drop_host(url.host_str().unwrap_or(""));
+        }
+        let path = &url[url::Position::BeforePath..url::Position::AfterQuery];
+        if !robots.allows(path) {
+            self.counts.blocked.fetch_add(1, Relaxed);
+            // We did not ask the server for anything, so the next address can follow at once.
+            return (true, rest);
+        }
+        match self.fetcher.page(url).await {
+            Ok(Got::Page { bytes, content_type, robots: header }) => {
+                self.read(url, bytes, content_type, header).await;
+                (true, rest)
+            }
+            Ok(Got::Moved(target)) => {
+                self.counts.skipped.fetch_add(1, Relaxed);
+                lock(&self.frontier).add(&target, url.host_str());
+                (true, rest)
+            }
+            Ok(Got::Busy(seconds)) => {
+                self.counts.failed.fetch_add(1, Relaxed);
+                (false, Some(Duration::from_secs(seconds.unwrap_or(60).clamp(10, 600))))
+            }
+            Ok(Got::Nothing(_)) => {
+                self.counts.skipped.fetch_add(1, Relaxed);
+                (true, rest)
+            }
+            Err(e) => {
+                tracing::debug!("{url}: {e:#}");
+                self.counts.failed.fetch_add(1, Relaxed);
+                (false, rest)
+            }
+        }
+    }
+
+    async fn read(&self, url: &Url, bytes: Vec<u8>, content_type: String, header: String) {
+        let (page_url, name) = (url.clone(), self.options.name.clone());
+        // Reading a big page takes a while. Do not hold up the other visits.
+        let read = tokio::task::spawn_blocking(move || {
+            extract::extract(&charset::decode(&bytes, &content_type), &page_url, &header, &name)
+        });
+        let Ok(mut found) = read.await else {
+            self.counts.failed.fetch_add(1, Relaxed);
+            return;
+        };
+        {
+            let mut frontier = lock(&self.frontier);
+            for link in found.page.links.iter().filter(|l| !l.nofollow) {
+                if let Some(target) = address::clean(&link.url).filter(|u| self.fetcher.may_visit(u)) {
+                    frontier.add(&target, url.host_str());
+                }
+            }
+            if let Some(real) = found.canonical.as_ref()
+                && address::same_page_key(real) != address::same_page_key(url)
+            {
+                // The real address gets a visit of its own. This copy is not kept.
+                frontier.add(real, url.host_str());
+                self.counts.skipped.fetch_add(1, Relaxed);
+                return;
+            }
+        }
+        if found.noindex || (found.page.title.is_empty() && found.page.body.len() < 50) {
+            self.counts.skipped.fetch_add(1, Relaxed);
+            return;
+        }
+        found.page.fetched = now();
+        match lock(&self.store).add(&found.page) {
+            Ok(()) => {
+                self.counts.stored.fetch_add(1, Relaxed);
+            }
+            Err(e) => {
+                tracing::error!("cannot store pages: {e:#}");
+                self.stop();
+            }
+        }
+    }
+
+    async fn robots(&self, url: &Url) -> Arc<Robots> {
+        let key = url[..url::Position::BeforePath].to_string();
+        if let Some(known) = lock(&self.robots).get(&key) {
+            return known.clone();
+        }
+        let place = url.join("/robots.txt").expect("a fixed path");
+        let robots = match self.fetcher.file(&place, robots::MAX_BYTES).await {
+            Ok((200..=299, text)) => Robots::parse(&text, &self.options.name),
+            // No file means no rules. A failing server means: stay away.
+            Ok((400..=499, _)) => Robots::open(),
+            _ => Robots::closed(),
+        };
+        let robots = Arc::new(robots);
+        lock(&self.robots).insert(key, robots.clone());
+        self.sitemaps(url, &robots).await;
+        robots
+    }
+
+    /// Reads up to three sitemaps, because the front page alone rarely leads everywhere.
+    async fn sitemaps(&self, url: &Url, robots: &Robots) {
+        let mut todo: Vec<String> = robots.sitemaps.iter().take(2).cloned().collect();
+        let mut left = 3;
+        while let Some(place) = todo.pop().filter(|_| left > 0) {
+            left -= 1;
+            let Some(place) = address::clean(&place) else { continue };
+            tokio::time::sleep(self.options.rest).await;
+            let Ok((_, xml)) = self.fetcher.file(&place, 5 * 1024 * 1024).await else { continue };
+            let (found, is_index) = sitemap::parse(&xml, if left == 0 { 200 } else { 500 });
+            if is_index {
+                todo.extend(found.into_iter().take(2));
+                continue;
+            }
+            let mut frontier = lock(&self.frontier);
+            for target in found.iter().filter_map(|u| address::clean(u)) {
+                // A sitemap may only list pages of its own host.
+                if target.host_str() == url.host_str() {
+                    frontier.add(&target, url.host_str());
+                }
+            }
+        }
+    }
+}
