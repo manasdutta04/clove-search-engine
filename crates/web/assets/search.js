@@ -61,12 +61,28 @@
     } catch { close(); }
   };
 
+  const clear = document.createElement("button");
+  clear.type = "button";
+  clear.className = "clear";
+  clear.setAttribute("aria-label", "Clear");
+  clear.textContent = "\u00d7";
+  clear.hidden = !field.value;
+  clear.addEventListener("click", () => {
+    field.value = typed = "";
+    clear.hidden = true;
+    last++;
+    close();
+    field.focus();
+  });
+  field.after(clear);
+
   field.setAttribute("role", "combobox");
   field.setAttribute("aria-autocomplete", "list");
   field.setAttribute("aria-controls", "suggestions");
   field.setAttribute("aria-expanded", "false");
   field.addEventListener("input", () => {
     typed = field.value;
+    clear.hidden = !typed;
     clearTimeout(timer);
     timer = setTimeout(ask, 90);
   });
@@ -93,10 +109,16 @@
     field.select();
   });
 
-  // Filters apply at once, so the button is not needed.
-  const filters = document.querySelector(".filters");
-  if (filters) {
-    filters.querySelector("button").hidden = true;
-    filters.addEventListener("change", () => filters.requestSubmit());
-  }
+  // An open filter closes when something else is used.
+  const shut = (except) => {
+    for (const menu of document.querySelectorAll("details.menu[open]")) if (menu !== except) menu.open = false;
+  };
+  document.addEventListener("click", (e) => shut(e.target.closest("details.menu")));
+  document.addEventListener("focusin", (e) => shut(e.target.closest("details.menu")));
+  document.addEventListener("keydown", (e) => {
+    const menu = e.key === "Escape" && document.querySelector("details.menu[open]");
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector("summary").focus();
+  });
 })();

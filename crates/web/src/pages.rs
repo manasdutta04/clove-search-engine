@@ -1,7 +1,7 @@
 //! The front page and the pages that explain things.
 
 use crate::{
-    view::{article, field, footer, mark, page},
+    view::{article, field, footer, gear, mark, page},
     wishes::{LANGUAGES, Settings},
 };
 use clove_core::{calc, day, shortcut};
@@ -14,6 +14,10 @@ pub fn home(s: &Settings) -> Html {
         "home",
         s,
         html! {
+            header.corner {
+                a href=(s.link("/add", &[])) { "Add to your browser" }
+                (gear(s))
+            }
             main {
                 h1 { (mark()) span { "Clove" } span.unseen { " Search" } }
                 (field("", s, true))

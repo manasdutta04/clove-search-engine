@@ -3,14 +3,42 @@
 use crate::wishes::Settings;
 use maud::{DOCTYPE, Html, html};
 
-const BUD: &str = "M27.79 16.00C27.79 17.54 28.66 19.23 29.12 21.43C29.58 23.64 29.29 26.21 27.75 27.75C26.21 29.29 23.64 29.58 21.43 29.12C19.23 28.66 17.54 27.79 16.00 27.79C14.46 27.79 12.77 28.66 10.57 29.12C8.36 29.58 5.79 29.29 4.25 27.75C2.71 26.21 2.42 23.64 2.88 21.43C3.34 19.23 4.21 17.54 4.21 16.00C4.21 14.46 3.34 12.77 2.88 10.57C2.42 8.36 2.71 5.79 4.25 4.25C5.79 2.71 8.36 2.42 10.57 2.88C12.77 3.34 14.46 4.21 16.00 4.21C17.54 4.21 19.23 3.34 21.43 2.88C23.64 2.42 26.21 2.71 27.75 4.25C29.29 5.79 29.58 8.36 29.12 10.57C28.66 12.77 27.79 14.46 27.79 16.00Z M16 11.4a4.6 4.6 0 1 0 0 9.2a4.6 4.6 0 1 0 0-9.2Z";
-
+/// The same file as the icon of the Clove browser.
 pub fn mark() -> Html {
-    html! { svg.bud viewBox="0 0 32 32" aria-hidden="true" { path fill="currentColor" fill-rule="evenodd" d=(BUD) {} } }
+    html! { img.bud src="/logo.svg" alt="" width="32" height="32"; }
 }
 
 fn glass() -> Html {
     Html::from_already_escaped(r#"<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13l3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>"#.into())
+}
+
+fn line(d: &str) -> Html {
+    html! {
+        svg.icon viewBox="0 0 20 20" aria-hidden="true" {
+            path d=(d) fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" {}
+        }
+    }
+}
+
+pub fn arrow() -> Html {
+    line("M6 8l4 4 4-4")
+}
+
+pub fn tick() -> Html {
+    line("M4.5 10.5l3.5 3.5 7.5-8")
+}
+
+pub fn info() -> Html {
+    line("M10 9.2v4.3M10 6.6v.1M17.2 10a7.2 7.2 0 1 1-14.4 0a7.2 7.2 0 0 1 14.4 0Z")
+}
+
+/// The way to the settings, at the right end of the top.
+pub fn gear(s: &Settings) -> Html {
+    html! {
+        a.gear href=(s.link("/settings", &[])) title="Settings" aria-label="Settings" {
+            (line("M3 6h7M14 6h3M3 14h3M10 14h7M12 4a2 2 0 1 0 0 4a2 2 0 1 0 0-4ZM8 12a2 2 0 1 0 0 4a2 2 0 1 0 0-4Z"))
+        }
+    }
 }
 
 /// A whole page. `class` says which kind it is.
@@ -72,7 +100,7 @@ pub fn article(title: &str, s: &Settings, inside: Html) -> Html {
         "article",
         s,
         html! {
-            header.top { a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (mark()) } (field("", s, false)) }
+            header.top { a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (mark()) } (field("", s, false)) (gear(s)) }
             main { h1 { (title) } (inside) }
             (footer(s))
         },

@@ -30,21 +30,29 @@ pub fn page(asked: &Asked, s: &Settings, found: &Results) -> Html {
             header.top {
                 a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (view::mark()) }
                 (view::field(q, s, false))
+                (view::gear(s))
             }
             (filters(q, s))
             main {
                 h1.unseen { "Results for " (q) }
-                @if let Some(a) = &answer { (answer_box(a)) }
-                @if let Some(better) = &found.spelling {
-                    p.note { "Did you mean " (again(better, s)) "?" }
-                }
                 @if let Some(a) = &found.about { (about_box(a)) }
-                @if found.hits.is_empty() {
-                    (nothing(q, s, asked.page() > 0, answer.is_some()))
-                } @else {
-                    p.count { (count(found, asked.page())) }
-                    ol.hits start=(asked.page() * PER_PAGE + 1) { @for hit in &found.hits { li { (result(hit)) } } }
-                    (pager(q, s, asked.page(), found.more))
+                div.found {
+                    @if let Some(a) = &answer { (answer_box(a)) }
+                    @if let Some(better) = &found.spelling {
+                        p.note { "Did you mean " (again(better, s)) "?" }
+                    }
+                    @if found.hits.is_empty() {
+                        (nothing(q, s, asked.page() > 0, answer.is_some()))
+                    } @else {
+                        p.count { (count(found, asked.page())) }
+                        ol.hits start=(asked.page() * PER_PAGE + 1) { @for hit in &found.hits { li { (result(hit)) } } }
+                        (pager(q, s, asked.page(), found.more))
+                        section.elsewhere {
+                            h2 { "Not what you were looking for?" }
+                            p { "Ask another search engine. It will see your search." }
+                            (others(q))
+                        }
+                    }
                 }
             }
             (view::footer(s))
@@ -72,27 +80,44 @@ fn step(q: &str, s: &Settings, more: &[(&str, &str)], label: Html) -> Html {
     }
 }
 
+/// The filters are lists of links and not `select` fields: those are drawn by the system, which
+/// does not always follow the colours of the page.
 fn filters(q: &str, s: &Settings) -> Html {
+    let time = Time::ALL.iter().find(|t| t.0 == s.time).map_or("Any time", |t| t.2);
+    let language = LANGUAGES.iter().find(|l| s.lang == Some(l.0)).map_or("Any language", |l| l.1);
     html! {
-        form.filters action="/search" method=(if s.hide { "post" } else { "get" }) aria-label="Filters" {
-            input type="hidden" name="q" value=(q);
-            @for (name, value) in s.pairs().into_iter().filter(|(n, _)| !["lang", "safe", "time"].contains(n)) {
-                input type="hidden" name=(name) value=(value);
-            }
-            select name="time" aria-label="Time" {
-                @for (time, value, label) in Time::ALL { option value=(value) selected[time == s.time] { (label) } }
-            }
-            select name="lang" aria-label="Language" {
-                option value="" { "Any language" }
-                @for (code, name) in LANGUAGES { option value=(code) selected[s.lang == Some(code)] { (name) } }
-            }
-            select name="safe" aria-label="Safe search" {
-                option value="" { "Safe search on" }
-                option value="off" selected[s.unsafe_search] { "Safe search off" }
-            }
-            button type="submit" { "Apply" }
+        nav.filters aria-label="Filters" {
+            (menu(time, "Time", s.time != Time::Any, "", html! {
+                @for (value, _, label) in Time::ALL {
+                    (choice(q, &Settings { time: value, ..s.clone() }, label, value == s.time))
+                }
+            }))
+            (menu(language, "Language", s.lang.is_some(), "wide", html! {
+                (choice(q, &Settings { lang: None, ..s.clone() }, "Any language", s.lang.is_none()))
+                @for (code, name) in LANGUAGES {
+                    (choice(q, &Settings { lang: Some(code), ..s.clone() }, name, s.lang == Some(code)))
+                }
+            }))
+            (menu(if s.unsafe_search { "Safe search off" } else { "Safe search" }, "Safe search", s.unsafe_search, "", html! {
+                (choice(q, &Settings { unsafe_search: false, ..s.clone() }, "On", !s.unsafe_search))
+                (choice(q, &Settings { unsafe_search: true, ..s.clone() }, "Off", s.unsafe_search))
+            }))
         }
     }
+}
+
+fn menu(now: &str, what: &str, changed: bool, class: &str, inside: Html) -> Html {
+    html! {
+        // Those with the same name close each other.
+        details.menu.changed[changed] name="filter" {
+            summary { span.unseen { (what) ": " } (now) (view::arrow()) }
+            ul class=(class) { (inside) }
+        }
+    }
+}
+
+fn choice(q: &str, s: &Settings, label: &str, on: bool) -> Html {
+    html! { li.on[on] { (step(q, s, &[], html! { span { (label) } @if on { (view::tick()) span.unseen { " (chosen)" } } })) } }
 }
 
 fn count(found: &Results, page: usize) -> String {
@@ -119,9 +144,12 @@ fn about_box(a: &About) -> Html {
         aside.about aria-label=(format!("About {}", a.name)) {
             h2 { (a.name) }
             @if !a.kind.is_empty() { p.kind { (a.kind) } }
-            p { (a.text) }
-            @if let (Some(site), Some(host)) = (&site, &host) {
-                p { "Official site: " a href=(site) rel="noreferrer noopener" { (host) } }
+            p.words { (a.text) }
+            p.go {
+                a href=(a.url) rel="noreferrer noopener" { "Read more" }
+                @if let (Some(site), Some(host)) = (&site, &host) {
+                    a href=(site) rel="noreferrer noopener" { span.unseen { "Official site: " } (host) }
+                }
             }
             p.source {
                 "From " a href=(a.url) rel="noreferrer noopener" { "Wikipedia" } ", "
@@ -131,18 +159,34 @@ fn about_box(a: &About) -> Html {
     }
 }
 
+/// A letter in a colour that stays the same for each site. Real icons would have to come from the
+/// sites, and then those would know who searched.
+fn tile(name: &str, host: &str) -> Html {
+    let letter = name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?').to_uppercase().to_string();
+    let colour = host.bytes().fold(0u32, |n, b| n.wrapping_mul(31).wrapping_add(b.into())) % 8;
+    html! { span class=(format!("tile t{colour}")) aria-hidden="true" { (letter) } }
+}
+
 fn result(hit: &Hit) -> Html {
+    let host = hit.crumbs.split(" › ").next().unwrap_or("");
+    let name = hit.site.as_deref().unwrap_or(host);
     // Only http and https addresses are in the index, so this can never be a script.
     html! {
         article lang=[(!hit.lang.is_empty()).then_some(&hit.lang)] {
             a.title href=(hit.url) rel="noreferrer noopener" {
-                @if let Some(site) = &hit.site { span.site { (site) } }
-                span.crumbs dir="ltr" { (hit.crumbs) }
+                span.from {
+                    (tile(name, host))
+                    span.where {
+                        span.site { (name) }
+                        // Without a name of its own, a front page would say the same twice.
+                        @if hit.crumbs != name { span.crumbs dir="ltr" { (hit.crumbs) } }
+                    }
+                }
                 h2 { (marked(&hit.title)) }
             }
             p.text { @if let Some(d) = hit.published { span.date { (day::show(d)) } " " } (marked(&hit.snippet)) }
-            details lang="en" {
-                summary { "Why this result" }
+            details.why lang="en" {
+                summary title="Why this result" { (view::info()) span { "Why this result" } }
                 ul {
                     @for (why, by) in &hit.reasons {
                         li { span.by { "× " (format!("{by:.2}")) } " " (why) }
@@ -164,6 +208,7 @@ fn pager(q: &str, s: &Settings, page: usize, more: bool) -> Html {
         @if page > 0 || more {
             nav.pager aria-label="More results" {
                 @if page > 0 { (step(q, s, &[("p", &before)], html! { "Previous" })) }
+                span { "Page " (page + 1) }
                 @if more { (step(q, s, &[("p", &after)], html! { "Next" })) }
             }
         }
@@ -171,7 +216,6 @@ fn pager(q: &str, s: &Settings, page: usize, more: bool) -> Html {
 }
 
 fn nothing(q: &str, s: &Settings, later: bool, answered: bool) -> Html {
-    let e = encode(q);
     html! {
         section.nothing {
             @if later {
@@ -181,13 +225,20 @@ fn nothing(q: &str, s: &Settings, later: bool, answered: bool) -> Html {
                 p { "The index of Clove Search is still small. These words are not on any page in it"
                     @if s.time != Time::Any { ", or not on one from this time" } "." }
                 p { "You can ask another search engine. It will see your search:" }
-                p.others {
-                    a href=(format!("https://duckduckgo.com/?q={e}")) rel="noreferrer" { "DuckDuckGo" }
-                    a href=(format!("https://search.brave.com/search?q={e}")) rel="noreferrer" { "Brave Search" }
-                    a href=(format!("https://www.mojeek.com/search?q={e}")) rel="noreferrer" { "Mojeek" }
-                    a href=(format!("https://marginalia-search.com/search?query={e}")) rel="noreferrer" { "Marginalia" }
-                }
+                (others(q))
             }
+        }
+    }
+}
+
+fn others(q: &str) -> Html {
+    let e = encode(q);
+    html! {
+        p.others {
+            a href=(format!("https://duckduckgo.com/?q={e}")) rel="noreferrer" { "DuckDuckGo" }
+            a href=(format!("https://search.brave.com/search?q={e}")) rel="noreferrer" { "Brave Search" }
+            a href=(format!("https://www.mojeek.com/search?q={e}")) rel="noreferrer" { "Mojeek" }
+            a href=(format!("https://marginalia-search.com/search?query={e}")) rel="noreferrer" { "Marginalia" }
         }
     }
 }

@@ -81,6 +81,18 @@ const PAGES: &[&str] = &[
 ];
 
 #[tokio::test]
+async fn filters_are_links_that_keep_the_other_settings() {
+    let page = text(get("/search?q=saffron&time=year&theme=dark").await).await;
+    assert!(page.contains(r#"href="/search?q=saffron&amp;lang=de&amp;theme=dark&amp;time=year""#));
+    assert!(page.contains(r#"href="/search?q=saffron&amp;theme=dark&amp;time=week""#));
+    // The system draws the lists of these, and not always in colours that can be read.
+    assert!(!page.contains("<select"));
+    // Hidden searches change filters with forms, so that no address has the words.
+    let hidden = text(get("/search?q=saffron&hide=on").await).await;
+    assert!(!hidden.contains(r#"href="/search"#) && hidden.contains(r#"name="lang" value="de""#));
+}
+
+#[tokio::test]
 async fn the_box_about_a_name_gives_its_source() {
     let page = text(get("/search?q=nutmeg").await).await;
     assert!(page.contains("Nutmeg is the seed of a tree."));
@@ -135,7 +147,9 @@ async fn text_from_pages_and_people_cannot_become_code() {
     let body = text(get("/search?q=clove").await).await;
     assert!(body.contains("&lt;script&gt;alert(1)") && !body.contains("<script>alert"));
     let body = text(get("/search?q=%22%3E%3Cimg%20src%3Dx%3E").await).await;
-    assert!(!body.contains("<img"));
+    // Our own mark, and no other picture.
+    assert_eq!(body.matches("<img").count(), 1);
+    assert!(body.contains(r#"<img class="bud" src="/logo.svg""#));
 }
 
 #[tokio::test]
