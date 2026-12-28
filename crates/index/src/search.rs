@@ -140,6 +140,25 @@ impl Searcher {
         })
     }
 
+    /// Reads the files that every search needs once, so that they are in memory before anybody waits
+    /// for them. The places of words are left out: they are large, and few searches need the same.
+    /// Returns how many bytes were read.
+    pub fn warm(&self) -> Result<u64> {
+        /// Small servers have little more than this to spare.
+        const MOST: u64 = 450 << 20;
+        let mut read = 0;
+        for kind in ["fast", "fieldnorm", "store", "term", "idx"] {
+            for entry in fs::read_dir(&self.place)? {
+                let path = entry?.path();
+                if path.extension().is_some_and(|e| e == kind) && read + fs::metadata(&path)?.len() <= MOST {
+                    let mut from = std::io::BufReader::with_capacity(1 << 20, fs::File::open(&path)?);
+                    read += std::io::copy(&mut from, &mut std::io::sink())?;
+                }
+            }
+        }
+        Ok(read)
+    }
+
     /// Whether a newer index is ready.
     pub fn is_old(&self, folder: &Path) -> bool {
         fs::read_to_string(folder.join("current")).is_ok_and(|n| folder.join(n.trim()) != self.place)

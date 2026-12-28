@@ -74,7 +74,10 @@ pub fn router(options: Options) -> Result<Router> {
         options,
     });
     let watched = Arc::downgrade(&app);
+    // Visitors need not wait for this.
+    let first = app.searcher();
     tokio::spawn(async move {
+        let _ = tokio::task::spawn_blocking(move || warm(&first)).await;
         loop {
             tokio::time::sleep(Duration::from_secs(20)).await;
             let Some(app) = watched.upgrade() else { return };
@@ -155,6 +158,15 @@ impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Visitor {
     }
 }
 
+/// A search also works without this. It is only slower.
+fn warm(searcher: &Searcher) {
+    let started = std::time::Instant::now();
+    match searcher.warm() {
+        Ok(bytes) => tracing::info!("{} MB of the index are in memory, in {:.1?}", bytes >> 20, started.elapsed()),
+        Err(e) => tracing::warn!("cannot read the index ahead: {e:#}"),
+    }
+}
+
 impl App {
     fn searcher(&self) -> Arc<Searcher> {
         self.searcher.read().unwrap_or_else(PoisonError::into_inner).clone()
@@ -166,6 +178,7 @@ impl App {
         }
         match Searcher::open(&self.options.folder) {
             Ok(new) => {
+                warm(&new);
                 tracing::info!("using a newer index with {} pages", new.stats.pages);
                 *self.searcher.write().unwrap_or_else(PoisonError::into_inner) = Arc::new(new);
             }

@@ -56,6 +56,14 @@ clove-search index --crawl data/crawl --crawl data/wikipedia
 `clove-search icons` asks the sites of a crawl for their icons, and puts them into the index. It obeys
 robots.txt, and each site is asked once. An icon takes about 1 KB. Without them, results have letters.
 
+## On a small server
+
+The program loads up to 450 MB of the index into memory when it starts, and before it switches to a newer
+one. If the index is larger than the memory, also lower the read-ahead of the disk. Many systems read 2 MB
+for every small piece that a search needs, which pushes useful parts out of memory again:
+`echo 32 > /sys/block/sda/queue/read_ahead_kb`. With 1 GB of memory and 427,000 pages, a first search took
+0.1 to 0.4 seconds instead of about one.
+
 ## On a server
 
 ```

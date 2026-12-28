@@ -205,6 +205,7 @@ fn the_official_site_comes_before_the_article_about_it() {
     build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
     let searcher = Searcher::open(&dir.path().join("index")).unwrap();
     let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    assert!(searcher.warm().unwrap() > 0);
     let hits = find("paper archive");
     assert_eq!(hits[0].url, "https://www.paper.example/");
     assert!(hits[0].reasons.iter().any(|r| r.0.starts_with("the official site")));
