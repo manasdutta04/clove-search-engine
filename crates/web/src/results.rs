@@ -136,6 +136,7 @@ fn result(hit: &Hit) -> Html {
     html! {
         article lang=[(!hit.lang.is_empty()).then_some(&hit.lang)] {
             a.title href=(hit.url) rel="noreferrer noopener" {
+                @if let Some(site) = &hit.site { span.site { (site) } }
                 span.crumbs dir="ltr" { (hit.crumbs) }
                 h2 { (marked(&hit.title)) }
             }

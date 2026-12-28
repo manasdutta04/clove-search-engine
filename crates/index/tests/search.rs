@@ -170,6 +170,22 @@ fn an_encyclopedia_tells_what_a_name_is() {
 }
 
 #[test]
+fn a_site_has_the_name_that_it_gives_itself() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    for n in 0..4 {
+        store.add(&page(&format!("https://a.org/{n}"), &format!("Alpha {n} | The A-Team"), "x", &[])).unwrap();
+        store.add(&page(&format!("https://b.org/{n}"), &format!("Beta {n} - part {n}"), "x", &[])).unwrap();
+    }
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let first = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits.remove(0).site;
+    assert_eq!(first("alpha").as_deref(), Some("The A-Team"));
+    assert_eq!(first("beta"), None);
+}
+
+#[test]
 fn several_crawls_make_one_index_and_old_copies_do_not_count() {
     let dir = tempfile::tempdir().unwrap();
     let place = |name: &str| dir.path().join(name);

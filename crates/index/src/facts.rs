@@ -26,6 +26,9 @@ pub struct Facts {
     /// Other names from those files, each as one word.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
+    /// What the site calls itself at the end of its titles.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub site: Option<String>,
     /// The site that the article names as the official one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub official: Option<String>,

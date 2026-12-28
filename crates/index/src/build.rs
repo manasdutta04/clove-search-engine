@@ -47,6 +47,17 @@ struct Gathered {
     /// Pages with the same text: the print, and the pages that have it.
     prints: HashMap<u64, Vec<(u64, String, usize)>>,
     words: HashMap<String, u32>,
+    /// For each host: its pages, and how many of their titles have the same end.
+    title_ends: HashMap<String, (u32, HashMap<String, u32>)>,
+}
+
+impl Gathered {
+    /// The name of a site, if at least half of its pages and no fewer than three have it.
+    fn name_of(&self, host: &str) -> Option<String> {
+        let (pages, ends) = self.title_ends.get(host)?;
+        let (name, count) = ends.iter().max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))?;
+        (*count >= 3 && count * 2 >= *pages).then(|| name.clone())
+    }
 }
 
 /// Most link texts kept for one page.
@@ -260,6 +271,14 @@ fn gather(files: &[PathBuf], places: HashMap<u64, Place>) -> Result<Gathered> {
                     twins.push((key, own_site.clone(), page.url.len()));
                 }
             }
+            let ends = g.title_ends.entry(url.host_str().unwrap_or("").to_string()).or_default();
+            ends.0 += 1;
+            // A site with a new end on every page has no name there.
+            if let Some(end) = suggest::title_site(&page.title)
+                && (ends.1.len() < 500 || ends.1.contains_key(end))
+            {
+                *ends.1.entry(end.to_string()).or_default() += 1;
+            }
             for word in plain {
                 *g.words.entry(word).or_default() += 1;
             }
@@ -338,6 +357,7 @@ fn document(
         trackers: page.signals.trackers,
         print: twins::print(&words),
         mentions: page.mentions,
+        site: g.name_of(host),
         also: page.names.iter().map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
         official: (page.mentions > 0).then(|| page.links.first().map(|l| l.url.clone())).flatten(),
     };

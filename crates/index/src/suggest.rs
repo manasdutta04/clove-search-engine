@@ -88,6 +88,18 @@ pub fn title_name(title: &str) -> &str {
         .map_or(title, |at| &title[..at])
 }
 
+/// The name of a site at the end of a title: `Wikipedia` in `Clove - Wikipedia`.
+pub fn title_site(title: &str) -> Option<&str> {
+    let end = [" - ", " | ", " — ", " – ", " · ", " :: "]
+        .iter()
+        .filter_map(|s| title.rfind(s).map(|at| at + s.len()))
+        .max()
+        .map(|at| title[at..].trim())?;
+    // Only plain characters, so that it cannot change how the address next to it looks.
+    let plain = |c: char| c.is_alphanumeric() || " &.'’-!+:".contains(c);
+    (end.chars().count() <= 40 && end.chars().any(char::is_alphabetic) && end.chars().all(plain)).then_some(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -113,5 +125,8 @@ mod tests {
         }
         assert_eq!(title_name("Clove - Wikipedia"), "Clove");
         assert_eq!(title_name("Rust | std - Docs"), "Rust");
+        assert_eq!(title_site("Rust | std - Docs"), Some("Docs"));
+        assert_eq!(title_site("Rust"), None);
+        assert_eq!(title_site("Pay - \u{202e}moc.knab"), None);
     }
 }

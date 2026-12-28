@@ -69,6 +69,8 @@ pub struct Wishes {
 pub struct Hit {
     pub url: String,
     pub crumbs: String,
+    /// What the site calls itself.
+    pub site: Option<String>,
     pub title: Marked,
     pub snippet: Marked,
     pub published: Option<i64>,
@@ -491,6 +493,7 @@ impl Candidate {
         let title = if self.title.trim().is_empty() { address::breadcrumb(&self.url) } else { self.title };
         Hit {
             crumbs: address::breadcrumb(&self.url),
+            site: self.facts.site,
             url: self.url.into(),
             title: snippet::mark(&title, wanted),
             snippet: snippet::snippet(text, &self.description, wanted),
