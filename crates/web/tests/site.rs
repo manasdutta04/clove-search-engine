@@ -32,7 +32,7 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
         add(&format!("https://site{n}.com/"), &format!("Saffron {n}"), &format!("saffron number{n}"));
     }
     store.close().unwrap();
-    clove_index::build::build(&dir.path().join("pages"), &dir.path().join("index")).unwrap();
+    clove_index::build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
     dir
 });
 

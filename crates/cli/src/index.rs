@@ -9,9 +9,9 @@ use std::{path::PathBuf, time::Instant};
 
 #[derive(clap::Args)]
 pub struct Build {
-    /// Folder of the crawl
+    /// Folder of a crawl. Give it more than once to put several crawls together
     #[arg(long, default_value = "data/crawl")]
-    crawl: PathBuf,
+    crawl: Vec<PathBuf>,
     /// Folder for the index
     #[arg(long, default_value = "data/index")]
     folder: PathBuf,
@@ -19,7 +19,7 @@ pub struct Build {
 
 pub fn build(args: Build) -> Result<()> {
     let started = Instant::now();
-    let stats = build::build(&args.crawl.join("pages"), &args.folder)?;
+    let stats = build::build(&args.crawl.iter().map(|c| c.join("pages")).collect::<Vec<_>>(), &args.folder)?;
     tracing::info!(
         "{} pages in the index, {} links between {} sites, in {:.0?}",
         stats.pages,

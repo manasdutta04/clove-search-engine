@@ -34,6 +34,7 @@ struct Place {
     file: u32,
     line: u32,
     fetched: i64,
+    gone: bool,
 }
 
 #[derive(Default)]
@@ -60,13 +61,16 @@ pub struct Stats {
     pub built: i64,
 }
 
-/// Builds a new index in `folder` and makes it the current one.
-pub fn build(pages: &Path, folder: &Path) -> Result<Stats> {
-    let files = store::segments(pages)?;
-    if files.is_empty() {
-        bail!("there are no pages in {}", pages.display());
+/// Builds a new index in `folder` from one or more folders of pages, and makes it the current one.
+pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
+    let mut files = Vec::new();
+    for place in pages {
+        files.extend(store::segments(place)?);
     }
-    let gathered = gather(&files)?;
+    if files.is_empty() {
+        bail!("there are no pages in {}", pages.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "));
+    }
+    let gathered = gather(&files, newest(&files)?)?;
     let authority = gathered.graph.authority();
     let copies = copies(&gathered, &authority);
     tracing::info!("read {} pages, {} of them copies", gathered.places.len(), copies.len());
@@ -87,8 +91,7 @@ pub fn build(pages: &Path, folder: &Path) -> Result<Stats> {
         for (line, page) in store::read(file)?.enumerate() {
             let Some(url) = address::clean(&page.url) else { continue };
             let key = hash(&address::same_page_key(&url));
-            let newest = gathered.places.get(&key).is_some_and(|p| (p.file, p.line) == (number, line as u32));
-            if !newest || page.gone || copies.contains(&key) {
+            if !gathered.is_newest(key, number, line) || copies.contains(&key) {
                 continue;
             }
             let (document, facts) = document(&page, &url, key, &gathered, &authority);
@@ -181,12 +184,47 @@ fn each_file(files: &[PathBuf], work: impl Fn(u32, &Path) -> Result<()> + Sync) 
     })
 }
 
-fn gather(files: &[PathBuf]) -> Result<Gathered> {
+/// Where the newest copy of each page is. Older copies must not count for anything: their links
+/// may be gone, and the page itself too.
+fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
+    let all: Mutex<HashMap<u64, Place>> = Mutex::default();
+    each_file(files, |number, file| {
+        let mut found = Vec::new();
+        for (line, page) in store::read(file)?.enumerate() {
+            let Some(url) = address::clean(&page.url) else { continue };
+            let place = Place { file: number, line: line as u32, fetched: page.fetched, gone: page.gone };
+            found.push((hash(&address::same_page_key(&url)), place));
+        }
+        let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
+        for (key, place) in found {
+            let order = |p: &Place| (p.fetched, p.file, p.line);
+            if all.get(&key).is_none_or(|p| order(p) < order(&place)) {
+                all.insert(key, place);
+            }
+        }
+        Ok(())
+    })?;
+    let mut all = all.into_inner().unwrap_or_else(|e| e.into_inner());
+    all.retain(|_, p| !p.gone);
+    Ok(all)
+}
+
+impl Gathered {
+    fn is_newest(&self, key: u64, file: u32, line: usize) -> bool {
+        self.places.get(&key).is_some_and(|p| (p.file, p.line) == (file, line as u32))
+    }
+}
+
+fn gather(files: &[PathBuf], places: HashMap<u64, Place>) -> Result<Gathered> {
+    let known = Gathered { places, ..Gathered::default() };
     let all = Mutex::new(Gathered::default());
     each_file(files, |number, file| {
         for (line, page) in store::read(file)?.enumerate() {
             let Some(url) = address::clean(&page.url) else { continue };
             let key = hash(&address::same_page_key(&url));
+            if !known.is_newest(key, number, line) {
+                continue;
+            }
             let own_site = address::site(url.host_str().unwrap_or("")).to_string();
             let words = tokens::words(&page.body);
             let print = twins::print(&words);
@@ -213,14 +251,6 @@ fn gather(files: &[PathBuf]) -> Result<Gathered> {
             }
             // All slow work is done. Only now take the lock.
             let mut g = all.lock().unwrap_or_else(|e| e.into_inner());
-            let place = Place { file: number, line: line as u32, fetched: page.fetched };
-            let newer = g
-                .places
-                .get(&key)
-                .is_none_or(|p| (p.fetched, p.file, p.line) < (place.fetched, place.file, place.line));
-            if newer {
-                g.places.insert(key, place);
-            }
             if print != 0 {
                 let twins = g.prints.entry(print).or_default();
                 if !twins.iter().any(|t| t.0 == key) {
@@ -246,7 +276,8 @@ fn gather(files: &[PathBuf]) -> Result<Gathered> {
         }
         Ok(())
     })?;
-    Ok(all.into_inner().unwrap_or_else(|e| e.into_inner()))
+    let gathered = all.into_inner().unwrap_or_else(|e| e.into_inner());
+    Ok(Gathered { places: known.places, ..gathered })
 }
 
 /// Pages whose text is also on a better place. The best known site keeps it, then the page with

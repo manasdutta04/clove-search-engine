@@ -102,10 +102,50 @@ static INDEX: LazyLock<Built> = LazyLock::new(|| {
     pages.push(Page { url: "https://news.org/gone".into(), fetched: 9, gone: true, ..Page::default() });
     pages.iter().for_each(|p| store.add(p).unwrap());
     store.close().unwrap();
-    build::build(&dir.path().join("pages"), &dir.path().join("index")).unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
     let searcher = Searcher::open(&dir.path().join("index")).unwrap();
     Built { _dir: dir, searcher }
 });
+
+#[test]
+fn several_crawls_make_one_index_and_old_copies_do_not_count() {
+    let dir = tempfile::tempdir().unwrap();
+    let place = |name: &str| dir.path().join(name);
+    let long: String = (0..200).map(|n| format!("fennel{n} text ")).collect();
+    let write = |name: &str, pages: Vec<Page>| {
+        let mut store = Store::open(&place(name)).unwrap();
+        pages.iter().for_each(|p| store.add(p).unwrap());
+        store.close().unwrap();
+    };
+    let link = [("https://target.org/", "Vetiver")];
+    let at = |fetched: i64, p: Page| Page { fetched, ..p };
+    write(
+        "one",
+        vec![
+            at(1, page("https://a.org/", "Old", "It links to a page.", &link)),
+            at(1, page("https://target.org/", "Target", "A target page.", &[])),
+            // Better known than its copy, but not there any more.
+            at(1, page("https://b.org/", "Fennel", &long, &[])),
+        ],
+    );
+    write(
+        "two",
+        vec![
+            at(2, page("https://a.org/", "New", "It links to nothing now.", &[])),
+            Page { gone: true, ..at(2, page("https://b.org/", "", "", &[])) },
+            at(2, page("https://copy-of-b.org/fennel", "Fennel", &long, &[])),
+        ],
+    );
+    build::build(&[place("one"), place("two")], &place("index")).unwrap();
+    let searcher = Searcher::open(&place("index")).unwrap();
+    let urls = |search: &str| -> Vec<String> {
+        let found = searcher.search(&Query::parse(search), &Wishes::default()).unwrap();
+        found.hits.into_iter().map(|h| h.url).collect()
+    };
+    assert_eq!(urls("target page"), ["https://target.org/"]);
+    assert!(urls("vetiver").is_empty(), "the link is not there any more");
+    assert_eq!(urls("fennel"), ["https://copy-of-b.org/fennel"]);
+}
 
 fn find(search: &str, wishes: &Wishes) -> Results {
     INDEX.searcher.search(&Query::parse(search), wishes).unwrap()

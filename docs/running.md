@@ -27,6 +27,8 @@ clove-search crawl --refresh-days 30 --pages 50000
 clove-search index
 ```
 
+Pages from several crawls can go into one index: `clove-search index --crawl data/crawl --crawl data/other`.
+
 A server that is running notices the new index by itself and switches to it.
 
 ## Web archives
