@@ -64,7 +64,7 @@ fn best_window(body: &str, wanted: &HashSet<String>) -> (String, usize) {
 }
 
 /// Cuts at the end of a word and puts everything on one line.
-fn shorten(text: &str, most: usize) -> String {
+pub fn shorten(text: &str, most: usize) -> String {
     let mut out = String::new();
     for word in text.split_whitespace() {
         if out.len() + word.len() + 1 > most {

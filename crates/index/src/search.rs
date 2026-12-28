@@ -86,6 +86,18 @@ pub struct Results {
     pub total: usize,
     pub more: bool,
     pub spelling: Option<String>,
+    /// What an encyclopedia says about the thing with this name.
+    pub about: Option<About>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct About {
+    pub name: String,
+    /// A few words, such as `Country in South Asia`.
+    pub kind: String,
+    pub text: String,
+    pub url: String,
+    pub official: Option<String>,
 }
 
 struct Candidate {
@@ -169,6 +181,8 @@ impl Searcher {
         let total = total.max(found.len());
         let found = if query.sites.is_empty() { mix(found, self.weights.same_site) } else { found };
 
+        let about = if wishes.page == 0 { self.about(&found, query) } else { None };
+
         let wanted: HashSet<String> =
             query.visible_words().iter().flat_map(|w| tokens::words(w)).filter(|w| !tokens::is_common(w)).collect();
         let start = wishes.page * PER_PAGE;
@@ -187,7 +201,24 @@ impl Searcher {
             })
             .collect();
         let spelling = self.spelling(query, total);
-        Ok(Results { hits, total, more, spelling })
+        Ok(Results { hits, total, more, spelling, about })
+    }
+
+    /// Only if an article near the top has exactly this name. A guess would be worse than nothing.
+    fn about(&self, found: &[Candidate], query: &Query) -> Option<About> {
+        let name = tokens::name(&query.words.join(" "));
+        let c = found.iter().take(5).find(|c| {
+            let title = tokens::name(crate::suggest::title_name(&c.title));
+            c.facts.mentions >= 20 && (title == name || c.facts.also.contains(&name))
+        })?;
+        let text = self.texts.read(c.text_at).ok()?;
+        Some(About {
+            name: crate::suggest::title_name(&c.title).to_string(),
+            kind: c.description.clone(),
+            text: snippet::shorten(text.lines().next()?, 420),
+            url: c.url.to_string(),
+            official: c.facts.official.clone(),
+        })
     }
 
     fn spelling(&self, query: &Query, total: usize) -> Option<String> {
@@ -366,6 +397,9 @@ impl Searcher {
                 let by = 1.0 + w.called * ((*sites as f32).ln_1p() / 21f32.ln()).min(1.0);
                 c.factor(by, &format!("{sites} other sites call it by these words"));
             }
+            if c.facts.also.contains(&joined) {
+                c.factor(w.also, "another name of what this article is about");
+            }
             if is_name_of(&c.url, &joined) && !joined.is_empty() {
                 // Someone who types the name of a site nearly always wants to go there.
                 let trust = 1.0 + w.front_page_trust * c.facts.authority;
@@ -392,6 +426,12 @@ fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {
     if facts.votes > 0 {
         let noun = if facts.votes == 1 { "site links" } else { "sites link" };
         out.push((format!("{} other {noun} to this page", facts.votes), 1.0 + 0.5 * facts.vote_share()));
+    }
+    if facts.mentions > 0 {
+        out.push((
+            format!("{} other articles link to this article", facts.mentions),
+            1.0 + 0.5 * facts.mention_share(),
+        ));
     }
     if facts.authority >= 0.05 {
         out.push(("other sites link to this site".into(), 1.0 + 0.6 * facts.authority));

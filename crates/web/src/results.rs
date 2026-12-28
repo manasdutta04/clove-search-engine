@@ -10,7 +10,7 @@ use clove_core::{
     shortcut::encode,
 };
 use clove_index::{
-    search::{Hit, PER_PAGE, Results},
+    search::{About, Hit, PER_PAGE, Results},
     snippet::Marked,
 };
 use maud::{Html, html};
@@ -38,6 +38,7 @@ pub fn page(asked: &Asked, s: &Settings, found: &Results) -> Html {
                 @if let Some(better) = &found.spelling {
                     p.note { "Did you mean " (again(better, s)) "?" }
                 }
+                @if let Some(a) = &found.about { (about_box(a)) }
                 @if found.hits.is_empty() {
                     (nothing(q, s, asked.page() > 0, answer.is_some()))
                 } @else {
@@ -107,6 +108,25 @@ fn answer_box(a: &Answer) -> Html {
                 svg.swatch viewBox="0 0 1 1" aria-hidden="true" { rect width="1" height="1" fill=(colour) {} }
             }
             div { p.question { (a.question) } p.value { (a.answer) } }
+        }
+    }
+}
+
+fn about_box(a: &About) -> Html {
+    let site = a.official.as_ref().and_then(|o| url::Url::parse(o).ok());
+    let host = site.as_ref().and_then(|u| u.host_str()).map(|h| h.trim_start_matches("www.").to_string());
+    html! {
+        aside.about aria-label=(format!("About {}", a.name)) {
+            h2 { (a.name) }
+            @if !a.kind.is_empty() { p.kind { (a.kind) } }
+            p { (a.text) }
+            @if let (Some(site), Some(host)) = (&site, &host) {
+                p { "Official site: " a href=(site) rel="noreferrer noopener" { (host) } }
+            }
+            p.source {
+                "From " a href=(a.url) rel="noreferrer noopener" { "Wikipedia" } ", "
+                a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer noopener" { "CC BY-SA 4.0" }
+            }
         }
     }
 }

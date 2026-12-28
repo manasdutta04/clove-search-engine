@@ -130,6 +130,46 @@ fn sister_sites_do_not_vote_for_each_other() {
 }
 
 #[test]
+fn an_encyclopedia_tells_what_a_name_is() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let article = |url: &str, title: &str, body: &str, mentions, names: &[&str]| Page {
+        names: names.iter().map(|n| n.to_string()).collect(),
+        mentions,
+        description: "Country in South Asia".into(),
+        ..page(url, title, body, &[("https://www.india.gov.in/", "India")])
+    };
+    store
+        .add(&article(
+            "https://en.wikipedia.org/wiki/India",
+            "India - Wikipedia",
+            "India is a country in South Asia.\nIt is large.",
+            90_000,
+            &["Bharat", "Republic of India"],
+        ))
+        .unwrap();
+    store.add(&article("https://en.wikipedia.org/wiki/Indiana", "Tiny - Wikipedia", "Hardly known.", 3, &[])).unwrap();
+    store.add(&page("https://fashion.org/india", "India fashion", "India india india", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find =
+        |search: &str, page| searcher.search(&Query::parse(search), &Wishes { page, ..Wishes::default() }).unwrap();
+    for name in ["india", "Bharat", "republic of india"] {
+        let found = find(name, 0);
+        assert_eq!(found.hits[0].url, "https://en.wikipedia.org/wiki/India", "{name}");
+        let about = found.about.expect(name);
+        assert_eq!((about.name.as_str(), about.kind.as_str()), ("India", "Country in South Asia"));
+        assert_eq!(about.text, "India is a country in South Asia.");
+        assert_eq!(about.official.as_deref(), Some("https://www.india.gov.in/"));
+    }
+    // Not for more than the name, not for hardly known things, and not on later pages.
+    assert!(find("india fashion", 0).about.is_none());
+    assert!(find("tiny", 0).about.is_none());
+    assert!(find("india", 1).about.is_none());
+}
+
+#[test]
 fn several_crawls_make_one_index_and_old_copies_do_not_count() {
     let dir = tempfile::tempdir().unwrap();
     let place = |name: &str| dir.path().join(name);

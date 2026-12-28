@@ -20,6 +20,19 @@ pub struct Facts {
     /// What other sites call this page, and how many of them do. The most usual first.
     pub names: Vec<(String, u32)>,
     pub print: u64,
+    /// How many articles of the same encyclopedia link here, if its files tell it.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub mentions: u32,
+    /// Other names from those files, each as one word.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+    /// The site that the article names as the official one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub official: Option<String>,
+}
+
+fn is_zero(n: &u32) -> bool {
+    *n == 0
 }
 
 impl Facts {
@@ -32,9 +45,14 @@ impl Facts {
         ((1.0 + self.inside as f32).ln() / 201f32.ln()).min(1.0)
     }
 
+    pub fn mention_share(&self) -> f32 {
+        ((1.0 + self.mentions as f32).ln() / 100_001f32.ln()).min(1.0)
+    }
+
     /// How much a page is worth in general. The weights are explained in docs/ranking.md.
     pub fn standing(&self) -> f32 {
-        (1.0 + 0.6 * self.authority + 0.5 * self.vote_share() + 0.25 * self.inside_share()) * self.quality
+        (1.0 + 0.6 * self.authority + 0.5 * self.vote_share() + 0.25 * self.inside_share() + 0.5 * self.mention_share())
+            * self.quality
     }
 }
 

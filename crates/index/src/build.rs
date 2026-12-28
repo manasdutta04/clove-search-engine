@@ -337,6 +337,9 @@ fn document(
         home: url.path() == "/" && url.query().is_none(),
         trackers: page.signals.trackers,
         print: twins::print(&words),
+        mentions: page.mentions,
+        also: page.names.iter().map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
+        official: (page.mentions > 0).then(|| page.links.first().map(|l| l.url.clone())).flatten(),
     };
     let mut d = TantivyDocument::default();
     d.add_text(f.url, url.as_str());
@@ -350,6 +353,9 @@ fn document(
     }
     d.add_text(f.title, &page.title);
     d.add_text(f.headings, page.headings.join("\n"));
+    if !page.names.is_empty() {
+        d.add_text(f.anchors, page.names.join("\n"));
+    }
     if let Some(anchors) = anchors {
         // Each different text once: many links with the same text are already counted as votes.
         let mut texts: Vec<&str> = anchors.iter().map(|(t, _)| t.as_str()).filter(|t| !t.is_empty()).collect();
@@ -362,6 +368,10 @@ fn document(
     d.add_text(f.body, &page.body);
     for (name, _) in &facts.names {
         d.add_text(f.names, name);
+    }
+    if page.mentions > 0 {
+        d.add_text(f.names, tokens::name(suggest::title_name(&page.title)));
+        facts.also.iter().for_each(|name| d.add_text(f.names, name));
     }
     if facts.home {
         d.add_text(f.names, site_name(host));

@@ -6,7 +6,7 @@ use axum::{
     http::{Request, StatusCode, header},
     response::Response,
 };
-use clove_core::page::Page;
+use clove_core::page::{Link, Page};
 use clove_crawl::store::Store;
 use http_body_util::BodyExt;
 use std::sync::LazyLock;
@@ -31,6 +31,19 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
     for n in 0..14 {
         add(&format!("https://site{n}.com/"), &format!("Saffron {n}"), &format!("saffron number{n}"));
     }
+    store
+        .add(&Page {
+            url: "https://en.wikipedia.org/wiki/Nutmeg".into(),
+            title: "Nutmeg - Wikipedia".into(),
+            description: "Spice <i>from</i> a seed".into(),
+            body: "Nutmeg is the seed of a tree.".into(),
+            lang: "en".into(),
+            fetched: 1,
+            mentions: 500,
+            links: vec![Link { url: "https://www.nutmeg.example/".into(), text: "Nutmeg".into(), nofollow: false }],
+            ..Page::default()
+        })
+        .unwrap();
     store.close().unwrap();
     clove_index::build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
     dir
@@ -58,6 +71,7 @@ const PAGES: &[&str] = &[
     "/",
     "/search?q=clove",
     "/search?q=nothinglikethis",
+    "/search?q=nutmeg",
     "/about",
     "/privacy",
     "/shortcuts",
@@ -65,6 +79,15 @@ const PAGES: &[&str] = &[
     "/add",
     "/nowhere",
 ];
+
+#[tokio::test]
+async fn the_box_about_a_name_gives_its_source() {
+    let page = text(get("/search?q=nutmeg").await).await;
+    assert!(page.contains("Nutmeg is the seed of a tree."));
+    assert!(page.contains("Spice &lt;i&gt;from&lt;/i&gt; a seed"));
+    assert!(page.contains(">nutmeg.example</a>") && page.contains("CC BY-SA 4.0"));
+    assert!(!text(get("/search?q=saffron").await).await.contains("CC BY-SA"));
+}
 
 #[tokio::test]
 async fn no_cookies_and_nothing_from_other_servers() {

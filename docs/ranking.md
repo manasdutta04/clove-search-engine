@@ -23,13 +23,14 @@ Words that stand next to each other in the search count extra if they do so on t
 
 ## 2. The standing of a page
 
-This is known before anybody searches: `(1 + 0.6 a + 0.5 v + 0.25 i) × q`
+This is known before anybody searches: `(1 + 0.6 a + 0.5 v + 0.25 i + 0.5 m) × q`
 
 | | What | How |
 |---|---|---|
 | a | Trust in the site | PageRank between sites. A thousand links from one site count once |
-| v | Votes for this page | How many other sites link to it, on a logarithmic scale up to 100 |
+| v | Votes for this page | How many other sites link to it, on a logarithmic scale up to 100. Sites with one name in several countries, such as `example.it` and `example.fr`, have one vote together and none for each other |
 | i | Importance inside its site | How many pages of its own site link to it, on the same kind of scale up to 200 |
+| m | Known in an encyclopedia | Only for articles from the files that Wikipedia publishes: how many other articles link to it, on the same kind of scale up to 100,000 |
 | q | Signs of a poor page | See below |
 
 | Sign | Factor |
@@ -52,6 +53,7 @@ win over a page that fits better.
 | The title is exactly the search | 1.6 |
 | All words are in the title | 1.2 |
 | Two or more other sites call the page by these words | 1.3 to 1.8 |
+| An article that has this as another name, such as "UK" | 1.5 |
 | The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
 | In another language than the one you chose | 0.4 |
@@ -60,6 +62,12 @@ win over a page that fits better.
 
 Every further page of the same site counts for 0.75 of the one before, so one site cannot fill the
 page. Pages with nearly the same text are shown once.
+
+## The box about a name
+
+If one of the first five results is a Wikipedia article with exactly this name, and at least 20 other
+articles link to it, its first paragraph is shown in a box, with its source. The words are those of the
+article. Nothing is written or changed by a machine.
 
 ## Checking it
 
