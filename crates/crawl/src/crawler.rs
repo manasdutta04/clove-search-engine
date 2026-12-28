@@ -142,7 +142,7 @@ impl Crawler {
     pub fn seed(&self, urls: impl IntoIterator<Item = Url>) {
         let mut frontier = lock(&self.frontier);
         for url in urls {
-            frontier.add(&url, None);
+            frontier.seed(&url);
         }
     }
 
@@ -324,6 +324,9 @@ impl Crawler {
         }
         found.page.fetched = now();
         if self.keep(&found.page) {
+            if let Some(url) = address::clean(&found.page.url) {
+                lock(&self.frontier).have(&url);
+            }
             self.counts.stored.fetch_add(1, Relaxed);
         }
     }

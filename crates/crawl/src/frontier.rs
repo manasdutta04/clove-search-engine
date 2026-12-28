@@ -46,7 +46,9 @@ struct Host {
 
 impl Host {
     fn score(&self) -> u64 {
-        let wanted = 1 + self.referrers.len() as u64 * 4 + if self.seed { 200 } else { 0 };
+        // A seed counts like five sites that link here. More would keep new sites waiting while
+        // the crawl reads its seeds to the last page.
+        let wanted = 1 + self.referrers.len() as u64 * 8 + if self.seed { 40 } else { 0 };
         wanted * 1000 / (10 + u64::from(self.visited))
     }
 }
@@ -57,6 +59,9 @@ pub struct Frontier {
     hosts: HashMap<String, Host>,
     sites: HashMap<String, u32>,
     seen: HashSet<u64>,
+    /// Pages that are in the store.
+    #[serde(default)]
+    kept: HashSet<u64>,
     /// Exact addresses that were visited again after a move.
     #[serde(default)]
     moved: HashSet<u64>,
@@ -181,7 +186,18 @@ impl Frontier {
             return false;
         }
         self.seen.remove(&hash(&address::same_page_key(to)));
-        self.add(to, from.host_str())
+        // A seed that moved to another host is still a seed.
+        let seed = from.host_str().and_then(|h| self.hosts.get(h)).is_some_and(|h| h.seed);
+        self.add(to, if seed { None } else { from.host_str() })
+    }
+
+    /// Adds a seed. It is visited even if it was seen before, unless we have it.
+    pub fn seed(&mut self, url: &Url) -> bool {
+        let key = hash(&address::same_page_key(url));
+        if !self.kept.contains(&key) {
+            self.seen.remove(&key);
+        }
+        self.add(url, None)
     }
 
     /// Asks for another visit to a page that we have, because it may have changed.
@@ -196,7 +212,9 @@ impl Frontier {
 
     /// Notes that we have this page, so that it is not visited. Returns whether that is news.
     pub fn have(&mut self, url: &Url) -> bool {
-        self.seen.insert(hash(&address::same_page_key(url)))
+        let key = hash(&address::same_page_key(url));
+        self.seen.insert(key);
+        self.kept.insert(key)
     }
 
     /// Puts a host among those that are ready, if it has something to visit.
@@ -317,6 +335,17 @@ mod tests {
         f.finish("a.com", true, now);
         assert!(f.again(&u("https://a.com/x")));
         assert_eq!(visit(&mut f, now).as_deref(), Some("https://a.com/x"));
+    }
+
+    #[test]
+    fn a_page_counts_as_ours_only_once_it_is_kept() {
+        let mut f = Frontier::default();
+        f.add(&u("https://a.com/"), None);
+        // Seen, but never kept, for example because it only leads somewhere else.
+        assert!(f.have(&u("https://a.com/")) && !f.have(&u("https://a.com/")));
+        assert!(!f.seed(&u("https://a.com/")));
+        f.add(&u("https://b.com/"), Some("a.com"));
+        assert!(f.seed(&u("https://b.com/")));
     }
 
     #[test]
