@@ -17,6 +17,8 @@ pub struct Facts {
     /// The front page of a host.
     pub home: bool,
     pub trackers: u32,
+    /// What other sites call this page, and how many of them do. The most usual first.
+    pub names: Vec<(String, u32)>,
     pub print: u64,
 }
 

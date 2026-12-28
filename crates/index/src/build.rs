@@ -253,13 +253,27 @@ fn copies(g: &Gathered, authority: &HashMap<String, f32>) -> HashSet<u64> {
     out
 }
 
+/// `github` for `github.com`, as one word in the form that searches have too.
+pub fn site_name(host: &str) -> String {
+    let label = address::site(host).split('.').next().unwrap_or("");
+    tokens::words(&label.replace('-', "")).concat()
+}
+
 fn document(page: &Page, url: &Url, key: u64, g: &Gathered, authority: &HashMap<String, f32>) -> (TantivyDocument, Facts) {
     let (_, f) = schema::schema();
     let host = url.host_str().unwrap_or("");
     let words = tokens::words(&page.body);
     let (quality, faults) = quality::quality(page, &words);
     let anchors = g.anchors.get(&key);
+    let mut names: HashMap<String, u32> = HashMap::new();
+    for (text, _) in anchors.into_iter().flatten() {
+        *names.entry(tokens::words(text).concat()).or_default() += 1;
+    }
+    let mut names: Vec<(String, u32)> = names.into_iter().filter(|(n, c)| *c >= 2 && (2..=60).contains(&n.len())).collect();
+    names.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    names.truncate(8);
     let facts = Facts {
+        names,
         authority: authority.get(address::site(host)).copied().unwrap_or(0.0),
         votes: anchors.map_or(0, |a| a.len() as u32),
         inside: g.inside.get(&key).copied().unwrap_or(0),
@@ -291,6 +305,12 @@ fn document(page: &Page, url: &Url, key: u64, g: &Gathered, authority: &HashMap<
     d.add_text(f.url_words, address::breadcrumb(url).replace(['.', '_', '-', '/'], " "));
     d.add_text(f.description, &page.description);
     d.add_text(f.body, &page.body);
+    for (name, _) in &facts.names {
+        d.add_text(f.names, name);
+    }
+    if facts.home {
+        d.add_text(f.names, site_name(host));
+    }
     d.add_text(f.lang, &page.lang);
     d.add_bool(f.adult, quality::adult(page));
     if let Some(day) = page.published {

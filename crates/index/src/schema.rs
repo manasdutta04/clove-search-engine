@@ -20,6 +20,9 @@ pub struct Fields {
     pub url_words: Field,
     pub description: Field,
     pub body: Field,
+    /// The names of a page, each as one word: what other sites call it, and for a front page
+    /// the name of its site.
+    pub names: Field,
     pub lang: Field,
     pub adult: Field,
     pub published: Field,
@@ -43,6 +46,7 @@ pub fn schema() -> (Schema, Fields) {
         url_words: b.add_text_field("url_words", words.clone()),
         description: b.add_text_field("description", words.clone() | STORED),
         body: b.add_text_field("body", words | STORED),
+        names: b.add_text_field("names", STRING),
         lang: b.add_text_field("lang", STRING | STORED),
         adult: b.add_bool_field("adult", INDEXED),
         published: b.add_i64_field("published", INDEXED | FAST | STORED),

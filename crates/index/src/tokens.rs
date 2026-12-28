@@ -7,7 +7,7 @@ use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 /// Words that say little on their own. A search does not need them to match.
 const COMMON: &[&str] = &[
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "has", "have", "how",
-    "i", "in", "is", "it", "its", "my", "of", "on", "or", "should", "that", "the", "this", "to", "was", "were",
+    "i", "in", "is", "it", "its", "make", "my", "of", "on", "or", "should", "that", "the", "this", "to", "was", "were",
     "what", "when", "where", "which", "who", "why", "will", "with", "you", "your", "der", "die", "das", "und",
     "ist", "le", "la", "les", "et", "el", "los", "de", "que",
 ];

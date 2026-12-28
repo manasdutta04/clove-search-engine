@@ -14,7 +14,7 @@ use std::{collections::{HashMap, HashSet}, fs, ops::Bound, path::{Path, PathBuf}
 use tantivy::{
     DocId, Index, IndexReader, Score, SegmentReader, TantivyDocument, Term,
     collector::{Count, TopDocs},
-    query::{BooleanQuery, BoostQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup, RangeQuery, TermQuery},
+    query::{BooleanQuery, BoostQuery, ConstScoreQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup, RangeQuery, TermQuery},
     schema::{Field, IndexRecordOption, Value},
 };
 use url::Url;
@@ -219,9 +219,16 @@ impl Searcher {
             all.push((Occur::Must, Box::new(group)));
         }
         // Words that stand together on the page as they do in the search.
-        for pair in words.windows(2) {
-            let near = self.together(pair, &[(f.title, 1.5), (f.anchors, 1.0), (f.body, 0.6)], 1);
+        for pair in words.windows(2).filter(|p| !p.iter().all(|w| tokens::is_common(w))) {
+            let near = self.together(pair, &[(f.title, 2.0), (f.anchors, 1.0), (f.body, 1.0)], 1);
             all.extend(near.map(|q| (Occur::Should, q)));
+        }
+        // Without this, the front page of a large site is lost among its own pages, which all
+        // have the name of the site in their titles.
+        let joined = words.concat();
+        if !joined.is_empty() {
+            let named = ConstScoreQuery::new(self.word(f.names, &joined), 15.0);
+            all.push((Occur::Should, Box::new(named)));
         }
         for phrase in &query.phrases {
             all.extend(self.together(&tokens::words(phrase), &text_fields, 0).map(|q| (Occur::Must, q)));
@@ -302,6 +309,10 @@ impl Searcher {
             } else if !meaning.is_empty() && meaning.iter().all(|w| whole_title.contains(*w)) {
                 c.factor(1.15, "all words are in its title");
             }
+            if let Some((_, sites)) = c.facts.names.iter().find(|(name, _)| *name == joined) {
+                let by = 1.0 + 0.8 * ((*sites as f32).ln_1p() / 21f32.ln()).min(1.0);
+                c.factor(by, &format!("{sites} other sites call it by these words"));
+            }
             if is_name_of(&c.url, &joined) && !joined.is_empty() {
                 // Someone who types the name of a site nearly always wants to go there.
                 let trust = 1.0 + 1.5 * c.facts.authority;
@@ -343,8 +354,7 @@ fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {
 fn is_name_of(url: &Url, joined: &str) -> bool {
     let host = url.host_str().unwrap_or("");
     let site = address::site(host);
-    let label = site.split('.').next().unwrap_or("");
-    tokens::normal(&label.replace('-', "")) == joined || tokens::normal(label) == joined || site.replace('.', "") == joined
+    crate::build::site_name(host) == joined || site.replace('.', "") == joined
 }
 
 /// Puts different sites near the top and leaves out near copies. The third page of one site has
