@@ -1,0 +1,46 @@
+//! A page as the crawler stores it and the index reads it.
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Page {
+    pub url: String,
+    pub title: String,
+    /// What the page says about itself in its description tag.
+    pub description: String,
+    pub headings: Vec<String>,
+    /// The main text, without menus and footers.
+    pub body: String,
+    /// Two-letter language code, or empty if we are not sure.
+    pub lang: String,
+    /// When the page says it was published, as days since 1970.
+    pub published: Option<i64>,
+    /// When we fetched it, in seconds since 1970.
+    pub fetched: i64,
+    pub links: Vec<Link>,
+    pub signals: Signals,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Link {
+    pub url: String,
+    pub text: String,
+    /// The page asks search engines not to count this link.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nofollow: bool,
+}
+
+/// Facts about a page that say something about its quality.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Signals {
+    /// Scripts loaded from other sites.
+    pub foreign_scripts: u32,
+    /// Known ad and tracking scripts.
+    pub trackers: u32,
+    /// Share of the text that is inside links, from 0 to 1.
+    pub link_share: f32,
+    /// The page calls itself adult content.
+    pub adult: bool,
+}
