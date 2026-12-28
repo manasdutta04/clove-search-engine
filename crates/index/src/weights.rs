@@ -46,7 +46,9 @@ weights! {
     exact_title: 1.6,
     words_in_title: 1.2,
     called: 0.8,
-    also: 1.5,
+    also: 1.1,
+    /// For the site that an article with the name names as the official one.
+    official: 2.2,
     front_page: 1.8,
     front_page_trust: 1.5,
     /// How strongly the standing of a page counts: 0 not at all, 1 fully.

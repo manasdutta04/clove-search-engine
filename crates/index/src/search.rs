@@ -217,7 +217,7 @@ impl Searcher {
         let name = tokens::name(&query.words.join(" "));
         let c = found.iter().take(5).find(|c| {
             let title = tokens::name(crate::suggest::title_name(&c.title));
-            c.facts.mentions >= 20 && (title == name || c.facts.also.contains(&name))
+            c.facts.mentions >= KNOWN && (title == name || c.facts.also.contains(&name))
         })?;
         let text = self.texts.read(c.text_at).ok()?;
         Some(About {
@@ -393,7 +393,22 @@ impl Searcher {
         wanted.extend(query.phrases.iter().flat_map(|p| tokens::words(p)));
         let meaning: Vec<&String> = wanted.iter().filter(|w| !tokens::is_common(w)).collect();
         let joined = tokens::name(&query.words.iter().chain(&query.phrases).cloned().collect::<Vec<_>>().join(" "));
+        // Someone who types the name of a thing often wants its own site more than an article about it.
+        let official: HashSet<String> = found
+            .iter()
+            .filter(|c| c.facts.mentions >= KNOWN && !joined.is_empty())
+            .filter(|c| {
+                let title = crate::suggest::title_name(&c.title);
+                // `Rust (programming language)` is one of the things called Rust.
+                let short = title.split_once(" (").map_or(title, |t| t.0);
+                tokens::name(short) == joined || tokens::name(title) == joined || c.facts.also.contains(&joined)
+            })
+            .filter_map(|c| Some(address::same_page_key(&address::clean(c.facts.official.as_ref()?)?)))
+            .collect();
         for c in found.iter_mut() {
+            if official.contains(&address::same_page_key(&c.url)) {
+                c.factor(w.official, "the official site, as an article with this name says");
+            }
             let title = tokens::words(crate::suggest::title_name(&c.title));
             let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();
             if !wanted.is_empty() && title == wanted {
@@ -427,6 +442,9 @@ impl Searcher {
         found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
     }
 }
+
+/// Articles with fewer links from others are not used to say what a name means.
+const KNOWN: u32 = 20;
 
 /// Reasons that were already part of the first choice.
 fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {

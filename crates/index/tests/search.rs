@@ -186,6 +186,33 @@ fn a_site_has_the_name_that_it_gives_itself() {
 }
 
 #[test]
+fn the_official_site_comes_before_the_article_about_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let about = Page {
+        mentions: 5000,
+        ..page(
+            "https://en.wikipedia.org/wiki/Paper_Archive_(library)",
+            "Paper Archive (library) - Wikipedia",
+            "Paper Archive is a library. The Paper Archive has paper.",
+            &[("https://paper.example/", "Paper Archive")],
+        )
+    };
+    store.add(&about).unwrap();
+    store.add(&page("https://www.paper.example/", "Paper Archive: free books", "Read books.", &[])).unwrap();
+    store.add(&page("https://other.example/", "Paper Archive review", "About the paper archive.", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    let hits = find("paper archive");
+    assert_eq!(hits[0].url, "https://www.paper.example/");
+    assert!(hits[0].reasons.iter().any(|r| r.0.starts_with("the official site")));
+    // Only for the name itself.
+    assert!(find("paper archive library").iter().all(|h| h.reasons.iter().all(|r| !r.0.starts_with("the official"))));
+}
+
+#[test]
 fn several_crawls_make_one_index_and_old_copies_do_not_count() {
     let dir = tempfile::tempdir().unwrap();
     let place = |name: &str| dir.path().join(name);

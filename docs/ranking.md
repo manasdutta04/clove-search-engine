@@ -57,7 +57,8 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The title is exactly the search | 1.6 |
 | All words are in the title | 1.2 |
 | Two or more other sites call the page by these words | 1.3 to 1.8 |
-| An article that has this as another name, such as "UK" | 1.5 |
+| An article that has this as another name, such as "UK" | 1.1 |
+| The official site of the thing with this name, as its Wikipedia article says | 2.2 |
 | The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
 | In another language than the one you chose | 0.4 |
