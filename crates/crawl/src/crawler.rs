@@ -125,11 +125,16 @@ impl Crawler {
             let me = self.clone();
             workers.spawn(async move { me.work(end).await });
         }
-        while let Some(done) = workers.join_next().await {
-            if let Err(e) = done {
-                tracing::error!("a worker stopped: {e}");
+        // The first worker that ends does so because the crawl is over. Slow servers do not get
+        // to hold up the end.
+        let mut patience = Duration::from_secs(u64::MAX / 4);
+        while let Ok(Some(done)) = tokio::time::timeout(patience, workers.join_next()).await {
+            match done {
+                Ok(()) => patience = Duration::from_secs(10),
+                Err(e) => tracing::error!("a worker stopped: {e}"),
             }
         }
+        workers.shutdown().await;
         lock(&self.store).close()?;
         self.save(&self.options.folder.join("frontier.json.gz"))
     }
