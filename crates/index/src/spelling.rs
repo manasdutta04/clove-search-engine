@@ -1,17 +1,19 @@
 //! Suggests another spelling, from the words on the pages in the index.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub struct Speller {
     /// Words by their number of characters.
     by_length: HashMap<usize, Vec<(Vec<char>, u32)>>,
     counts: HashMap<String, u32>,
+    /// Words of names that many know. They are right, however few pages have them.
+    names: HashSet<String>,
 }
 
 impl Speller {
     /// `words` are words as people write them, with the number of pages they are on.
     pub fn new(words: impl IntoIterator<Item = (String, u32)>) -> Speller {
-        let mut s = Speller { by_length: HashMap::new(), counts: HashMap::new() };
+        let mut s = Speller { by_length: HashMap::new(), counts: HashMap::new(), names: HashSet::new() };
         for (word, count) in words {
             let chars: Vec<char> = word.chars().collect();
             s.by_length.entry(chars.len()).or_default().push((chars, count));
@@ -20,13 +22,31 @@ impl Speller {
         s
     }
 
+    /// `names` are titles and link texts, with how well known they are.
+    pub fn with_names<'a>(mut self, names: impl IntoIterator<Item = (&'a str, u32)>) -> Speller {
+        /// An encyclopedia article has more than this, and an ordinary page less.
+        const KNOWN: u32 = 10;
+        for (name, _) in names.into_iter().filter(|(_, known)| *known >= KNOWN) {
+            for word in name.split(|c: char| !c.is_alphabetic()).filter(|w| w.chars().count() >= 4) {
+                if !self.names.contains(word) {
+                    self.names.insert(word.to_lowercase());
+                }
+            }
+        }
+        self
+    }
+
     /// A better spelling of one word, if there is one that is much more usual.
     pub fn correct(&self, word: &str) -> Option<&str> {
         let word: Vec<char> = word.to_lowercase().chars().collect();
         if word.len() < 4 || word.iter().any(|c| !c.is_alphabetic()) {
             return None;
         }
-        let own = self.counts.get(&word.iter().collect::<String>()).copied().unwrap_or(0);
+        let written: String = word.iter().collect();
+        if self.names.contains(&written) {
+            return None;
+        }
+        let own = self.counts.get(&written).copied().unwrap_or(0);
         let most = if word.len() < 6 { 1 } else { 2 };
         let mut best: Option<(f32, &Vec<char>)> = None;
         for length in word.len() - most..=word.len() + most {
@@ -114,5 +134,15 @@ mod tests {
         for fine in ["python", "rust", "pytorch", "xyz", "c++", "receipt", "qwertyuiop"] {
             assert_eq!(s.correct(fine), None, "{fine}");
         }
+    }
+
+    #[test]
+    fn names_are_right_even_if_they_are_rare() {
+        let words = [("viral", 900), ("virat", 8), ("kohli", 9)].map(|(w, n)| (w.to_string(), n));
+        let s = Speller::new(words.clone());
+        assert_eq!(s.correct("virat"), Some("viral"));
+        let s = Speller::new(words).with_names([("virat kohli", 12), ("kholi", 3)]);
+        assert_eq!(s.correct_all("Virat Kohli"), None);
+        assert_eq!(s.correct_all("virat kholi").as_deref(), Some("virat kohli"));
     }
 }

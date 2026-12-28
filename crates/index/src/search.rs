@@ -127,11 +127,14 @@ impl Searcher {
         let index = Index::open_in_dir(&place)?;
         schema::register(&index);
         let (_, fields) = schema::schema();
+        let suggestions = read_counts(&place.join("suggestions.tsv"))?;
+        let speller = Speller::new(read_counts(&place.join("words.tsv"))?)
+            .with_names(suggestions.iter().map(|(name, known)| (name.as_str(), *known)));
         Ok(Searcher {
             reader: index.reader()?,
             fields,
-            speller: Speller::new(read_counts(&place.join("words.tsv"))?),
-            suggester: Suggester::new(read_counts(&place.join("suggestions.tsv"))?),
+            speller,
+            suggester: Suggester::new(suggestions),
             stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
             texts: Texts::open(&place)?,
             icons: Icons::open(&place)?,
