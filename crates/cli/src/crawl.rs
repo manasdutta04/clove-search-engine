@@ -44,7 +44,7 @@ pub fn run(args: Args) -> Result<()> {
     if args.name.is_empty() || !args.name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_') {
         bail!("the name of the crawler may only have letters, digits, - and _");
     }
-    if !(args.rest >= 1.0) {
+    if args.rest.is_nan() || args.rest < 1.0 {
         bail!("a host needs a rest of at least one second");
     }
     let version = env!("CARGO_PKG_VERSION");

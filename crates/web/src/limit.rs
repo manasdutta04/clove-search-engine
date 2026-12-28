@@ -5,7 +5,7 @@
 
 use std::{
     collections::HashMap,
-    hash::{BuildHasher, Hash, Hasher, RandomState},
+    hash::{BuildHasher, RandomState},
     net::IpAddr,
     sync::Mutex,
     time::{Duration, Instant},
@@ -53,9 +53,7 @@ impl Limit {
         if now.duration_since(c.born) >= LIFE || c.left.len() >= MOST {
             *c = Counts::new(now);
         }
-        let mut h = c.key.build_hasher();
-        group(ip).hash(&mut h);
-        let id = h.finish();
+        let id = c.key.hash_one(group(ip));
         let (left, last) = c.left.entry(id).or_insert((self.burst, now));
         *left = (*left + now.duration_since(*last).as_secs_f32() * self.per_second).min(self.burst);
         *last = now;
