@@ -8,6 +8,7 @@ These rules bind the code. A change that breaks one of them is a bug, however us
 4. **IP addresses stay in memory.** They are only used to limit abuse, as a keyed hash. The key is
    random, never stored, and is replaced every hour, together with everything counted under it.
 5. **No third parties.** Pages load nothing from another server: no fonts, no scripts, no images.
+   The icons of sites were collected before, and are a part of the page. The sites do not learn of your search.
 6. **Sites do not learn your search.** Pages send no referrer when you open a result.
 7. **Suggestions come from the web pages in the index**, never from what other people searched.
 8. **The same results for everybody.** Language and safe search are chosen by you, not guessed.

@@ -1,6 +1,7 @@
 pub mod build;
 pub mod facts;
 pub mod graph;
+pub mod icons;
 pub mod quality;
 pub mod schema;
 pub mod search;

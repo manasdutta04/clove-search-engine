@@ -2,6 +2,17 @@
 
 use crate::wishes::Settings;
 use maud::{DOCTYPE, Html, html};
+use std::{
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::LazyLock,
+};
+
+/// Changes with the styles and scripts, so that a browser never uses old ones with a new page.
+static VERSION: LazyLock<String> = LazyLock::new(|| {
+    let mut h = DefaultHasher::new();
+    (include_str!("../assets/style.css"), include_str!("../assets/search.js")).hash(&mut h);
+    format!("{:08x}", h.finish() as u32)
+});
 
 /// The same file as the icon of the Clove browser.
 pub fn mark() -> Html {
@@ -41,6 +52,17 @@ pub fn gear(s: &Settings) -> Html {
     }
 }
 
+/// A list that opens when it is used. It works without scripts.
+pub fn menu(now: &str, what: &str, changed: bool, class: &str, inside: Html) -> Html {
+    html! {
+        // Those with the same name close each other.
+        details.menu.changed[changed] name="filter" {
+            summary { span.unseen { (what) ": " } (now) (arrow()) }
+            ul class=(class) { (inside) }
+        }
+    }
+}
+
 /// A whole page. `class` says which kind it is.
 pub fn page(title: &str, class: &str, s: &Settings, inside: Html) -> Html {
     html! {
@@ -57,11 +79,11 @@ pub fn page(title: &str, class: &str, s: &Settings, inside: Html) -> Html {
                 } @else if class == "results" {
                     meta name="robots" content="noindex";
                 }
-                link rel="stylesheet" href="/style.css";
+                link rel="stylesheet" href=(format!("/style.css?v={}", *VERSION));
                 link rel="icon" href="/favicon.ico" sizes="any";
                 link rel="icon" href="/logo.svg" type="image/svg+xml";
                 link rel="search" type="application/opensearchdescription+xml" title="Clove Search" href=(s.link("/opensearch.xml", &[]));
-                script src="/search.js" defer {}
+                script src=(format!("/search.js?v={}", *VERSION)) defer {}
             }
             body class=(class) { (inside) }
         }

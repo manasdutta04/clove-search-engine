@@ -6,6 +6,7 @@ edition = "2024"
 [dependencies]
 anyhow = "1.0.105"
 axum = "0.8.9"
+base64 = "0.22"
 clove-core = { version = "0.1.0", path = "../core" }
 clove-index = { version = "0.1.0", path = "../index" }
 getrandom = "0.4.4"

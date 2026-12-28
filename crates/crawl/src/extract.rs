@@ -93,6 +93,32 @@ macro_rules! selector {
     }};
 }
 
+/// The icons that a page names, the most fitting first: at least 32 pixels, but not much more.
+pub fn icons(html: &str, url: &Url) -> Vec<Url> {
+    let doc = Html::parse_document(shallow(html));
+    let base = doc.select(selector!("base[href]")).next().and_then(|b| url.join(b.attr("href")?).ok());
+    let base = base.as_ref().unwrap_or(url);
+    let mut found: Vec<(u32, Url)> = doc
+        .select(selector!("link[rel][href]"))
+        .filter(|l| {
+            let rel = l.attr("rel").unwrap_or("").to_lowercase();
+            rel.split_whitespace().any(|r| matches!(r, "icon" | "apple-touch-icon"))
+        })
+        .filter_map(|l| {
+            let to = base.join(l.attr("href")?).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
+            let kind = l.attr("type").unwrap_or("");
+            if kind.contains("svg") || to.path().ends_with(".svg") {
+                return None;
+            }
+            let size = l.attr("sizes").and_then(|s| s.to_lowercase().split('x').next()?.parse::<u32>().ok());
+            Some((size.map_or(500, |s| if s >= 32 { s } else { 2000 - s }), to))
+        })
+        .collect();
+    found.sort_by_key(|f| f.0);
+    found.dedup_by(|a, b| a.1 == b.1);
+    found.into_iter().map(|f| f.1).collect()
+}
+
 /// `robots_header` is the `X-Robots-Tag` header, or empty.
 pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extracted {
     let html = shallow(html);
@@ -434,6 +460,16 @@ mod tests {
     }
 
     const LONG: &str = "The clove tree is an evergreen that grows up to twelve metres tall, with large leaves and crimson flowers grouped in clusters at the ends of its branches. ";
+
+    #[test]
+    fn icons_of_a_page() {
+        let url = Url::parse("https://a.org/x/").unwrap();
+        let html = r#"<head><link rel="shortcut icon" href="/16.png" sizes="16x16"><link rel="icon" href="i.svg">
+            <link rel="apple-touch-icon" sizes="180x180" href="//cdn.org/180.png"><link rel="icon" sizes="48x48" href="48.png">
+            <link rel="stylesheet" href="s.css"><link rel="icon" href="data:image/png;base64,AA"></head>"#;
+        let all: Vec<String> = icons(html, &url).into_iter().map(String::from).collect();
+        assert_eq!(all, ["https://a.org/x/48.png", "https://cdn.org/180.png", "https://a.org/16.png"]);
+    }
 
     #[test]
     fn keeps_the_text_and_drops_the_frame() {

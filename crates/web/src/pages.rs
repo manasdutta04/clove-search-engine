@@ -1,7 +1,7 @@
 //! The front page and the pages that explain things.
 
 use crate::{
-    view::{article, field, footer, gear, mark, page},
+    view::{article, field, footer, gear, mark, menu, page, tick},
     wishes::{LANGUAGES, Settings},
 };
 use clove_core::{calc, day, shortcut};
@@ -127,6 +127,27 @@ pub fn shortcuts(s: &Settings) -> Html {
     )
 }
 
+fn setting(name: &str, what: &str, control: Html) -> Html {
+    html! { div.setting { div { h3 { (name) } p { (what) } } (control) } }
+}
+
+/// Choices next to each other. Each is a link to this page with that setting.
+fn segments(all: &[(&str, Settings, bool)]) -> Html {
+    html! {
+        div.segments {
+            @for (label, to, on) in all {
+                a href=(to.link("/settings", &[])) aria-current=[on.then_some("true")] { (label) }
+            }
+        }
+    }
+}
+
+fn choice(to: &Settings, label: &str, on: bool) -> Html {
+    html! {
+        li.on[on] { a href=(to.link("/settings", &[])) { span { (label) } @if on { (tick()) span.unseen { " (chosen)" } } } }
+    }
+}
+
 pub fn settings(s: &Settings, base: &str) -> Html {
     let address = format!("{base}{}", s.link("/search", &[("q", "SEARCH")]).replace("SEARCH", "%s"));
     let changed = !s.pairs().is_empty();
@@ -134,29 +155,33 @@ pub fn settings(s: &Settings, base: &str) -> Html {
         "Settings",
         s,
         html! {
-            p { "We do not store your settings. They are part of the address, so keep the address below to keep them." }
-            form.settings action="/settings" method="get" {
-                label { span { "Language that comes first" }
-                    select name="lang" {
-                        option value="" { "Any language" }
-                        @for (code, name) in LANGUAGES { option value=(code) selected[s.lang == Some(code)] { (name) } }
-                    }
-                }
-                label { span { "Safe search" }
-                    select name="safe" { option value="" { "On" } option value="off" selected[s.unsafe_search] { "Off" } }
-                }
-                label { span { "Look" }
-                    select name="theme" {
-                        option value="" { "Same as the system" }
-                        option value="light" selected[s.theme == Some("light")] { "Light" }
-                        option value="dark" selected[s.theme == Some("dark")] { "Dark" }
-                    }
-                }
-                label { span { "Keep searches out of the address" }
-                    select name="hide" { option value="" { "No" } option value="on" selected[s.hide] { "Yes" } }
-                }
-                button type="submit" { "Use these settings" }
+            p.lead { "A choice works right away. Nothing is stored: your settings are part of the address." }
+            div.settings {
+                (setting("Language that comes first", "Pages in other languages come later.", menu(
+                    LANGUAGES.iter().find(|l| s.lang == Some(l.0)).map_or("Any language", |l| l.1),
+                    "Language", false, "",
+                    html! {
+                        (choice(&Settings { lang: None, ..s.clone() }, "Any language", s.lang.is_none()))
+                        @for (code, name) in LANGUAGES {
+                            (choice(&Settings { lang: Some(code), ..s.clone() }, name, s.lang == Some(code)))
+                        }
+                    },
+                )))
+                (setting("Safe search", "Leaves out pages for adults.", segments(&[
+                    ("On", Settings { unsafe_search: false, ..s.clone() }, !s.unsafe_search),
+                    ("Off", Settings { unsafe_search: true, ..s.clone() }, s.unsafe_search),
+                ])))
+                (setting("Look", "The colours of all pages.", segments(&[
+                    ("System", Settings { theme: None, ..s.clone() }, s.theme.is_none()),
+                    ("Light", Settings { theme: Some("light"), ..s.clone() }, s.theme == Some("light")),
+                    ("Dark", Settings { theme: Some("dark"), ..s.clone() }, s.theme == Some("dark")),
+                ])))
+                (setting("Keep searches out of the address", "They will not be in the history of your browser.", segments(&[
+                    ("On", Settings { hide: true, ..s.clone() }, s.hide),
+                    ("Off", Settings { hide: false, ..s.clone() }, !s.hide),
+                ])))
             }
+            p { a.button href=(s.link("/", &[])) { "Search with these settings" } }
             h2 { "Keep these settings" }
             p { @if changed { "Bookmark " a href=(s.link("/", &[])) { "your front page" } ", or use this search address in your browser:" }
                 @else { "This is the search address for your browser:" } }

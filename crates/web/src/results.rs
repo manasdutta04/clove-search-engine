@@ -4,6 +4,7 @@ use crate::{
     view,
     wishes::{Asked, LANGUAGES, Settings, Time},
 };
+use base64::{Engine, prelude::BASE64_STANDARD};
 use clove_core::{
     answer::{self, Answer},
     day,
@@ -87,31 +88,21 @@ fn filters(q: &str, s: &Settings) -> Html {
     let language = LANGUAGES.iter().find(|l| s.lang == Some(l.0)).map_or("Any language", |l| l.1);
     html! {
         nav.filters aria-label="Filters" {
-            (menu(time, "Time", s.time != Time::Any, "", html! {
+            (view::menu(time, "Time", s.time != Time::Any, "", html! {
                 @for (value, _, label) in Time::ALL {
                     (choice(q, &Settings { time: value, ..s.clone() }, label, value == s.time))
                 }
             }))
-            (menu(language, "Language", s.lang.is_some(), "wide", html! {
+            (view::menu(language, "Language", s.lang.is_some(), "wide", html! {
                 (choice(q, &Settings { lang: None, ..s.clone() }, "Any language", s.lang.is_none()))
                 @for (code, name) in LANGUAGES {
                     (choice(q, &Settings { lang: Some(code), ..s.clone() }, name, s.lang == Some(code)))
                 }
             }))
-            (menu(if s.unsafe_search { "Safe search off" } else { "Safe search" }, "Safe search", s.unsafe_search, "", html! {
+            (view::menu(if s.unsafe_search { "Safe search off" } else { "Safe search" }, "Safe search", s.unsafe_search, "", html! {
                 (choice(q, &Settings { unsafe_search: false, ..s.clone() }, "On", !s.unsafe_search))
                 (choice(q, &Settings { unsafe_search: true, ..s.clone() }, "Off", s.unsafe_search))
             }))
-        }
-    }
-}
-
-fn menu(now: &str, what: &str, changed: bool, class: &str, inside: Html) -> Html {
-    html! {
-        // Those with the same name close each other.
-        details.menu.changed[changed] name="filter" {
-            summary { span.unseen { (what) ": " } (now) (view::arrow()) }
-            ul class=(class) { (inside) }
         }
     }
 }
@@ -159,8 +150,14 @@ fn about_box(a: &About) -> Html {
     }
 }
 
-/// A letter in a colour that stays the same for each site. Real icons would have to come from the
-/// sites, and then those would know who searched.
+/// The icon of a site. It is part of the page: a request for each would leave a list of the sites in
+/// the cache of the browser. Loading them from the sites would even tell those who searched.
+fn icon(png: &[u8]) -> Html {
+    let address = format!("data:image/png;base64,{}", BASE64_STANDARD.encode(png));
+    html! { span.tile.real { img src=(address) alt="" width="20" height="20"; } }
+}
+
+/// For a site without an icon: a letter in a colour that is always the same.
 fn tile(name: &str, host: &str) -> Html {
     let letter = name.chars().find(|c| c.is_alphanumeric()).unwrap_or('?').to_uppercase().to_string();
     let colour = host.bytes().fold(0u32, |n, b| n.wrapping_mul(31).wrapping_add(b.into())) % 8;
@@ -175,7 +172,7 @@ fn result(hit: &Hit) -> Html {
         article lang=[(!hit.lang.is_empty()).then_some(&hit.lang)] {
             a.title href=(hit.url) rel="noreferrer noopener" {
                 span.from {
-                    (tile(name, host))
+                    @if let Some(png) = &hit.icon { (icon(png)) } @else { (tile(name, host)) }
                     span.where {
                         span.site { (name) }
                         // Without a name of its own, a front page would say the same twice.

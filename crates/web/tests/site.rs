@@ -46,6 +46,9 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
         .unwrap();
     store.close().unwrap();
     clove_index::build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let index = dir.path().join("index");
+    let place = index.join(std::fs::read_to_string(index.join("current")).unwrap());
+    clove_index::icons::write([("www.site1.com".to_string(), vec![1, 2, 3])].into_iter(), &place).unwrap();
     dir
 });
 
@@ -90,6 +93,15 @@ async fn filters_are_links_that_keep_the_other_settings() {
     // Hidden searches change filters with forms, so that no address has the words.
     let hidden = text(get("/search?q=saffron&hide=on").await).await;
     assert!(!hidden.contains(r#"href="/search"#) && hidden.contains(r#"name="lang" value="de""#));
+}
+
+#[tokio::test]
+async fn icons_are_a_part_of_the_page() {
+    let page = text(get("/search?q=saffron").await).await;
+    assert!(page.contains(r#"<img src="data:image/png;base64,AQID""#));
+    // One for each site that has an icon. The others have a letter.
+    assert_eq!(page.matches("data:image/png").count(), 1);
+    assert!(page.contains(">S</span>"));
 }
 
 #[tokio::test]

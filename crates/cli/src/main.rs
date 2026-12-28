@@ -2,6 +2,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 mod crawl;
+mod icons;
 mod import;
 mod index;
 mod measure;
@@ -25,6 +26,8 @@ enum Command {
     Import(import::Args),
     /// Take the best known articles from the files that Wikipedia publishes.
     Wikipedia(wikipedia::Args),
+    /// Collect the icons of the sites in a crawl.
+    Icons(icons::Args),
     /// Show what the crawler sees on one page.
     Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
@@ -49,6 +52,7 @@ fn main() -> Result<()> {
         Command::Crawl(args) => crawl::run(args),
         Command::Import(args) => import::run(args),
         Command::Wikipedia(args) => wikipedia::run(args),
+        Command::Icons(args) => icons::run(args),
         Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
         Command::Find(args) => index::find(args),

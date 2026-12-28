@@ -95,17 +95,25 @@ impl Fetcher {
         Ok(Got::Page { bytes, content_type, robots })
     }
 
-    /// A robots.txt or a sitemap: its status and its text.
-    pub async fn file(&self, url: &Url, max: usize) -> Result<(u16, String)> {
+    /// A picture.
+    pub async fn bytes(&self, url: &Url, max: usize) -> Result<Vec<u8>> {
+        Ok(self.any(url, max).await?.1)
+    }
+
+    /// The status, and the content if that was good.
+    async fn any(&self, url: &Url, max: usize) -> Result<(u16, Vec<u8>)> {
         if !self.may_visit(url) {
             bail!("not a public address");
         }
         let response = self.files.get(url.clone()).send().await?;
-        let status = response.status().as_u16();
-        if !response.status().is_success() {
-            return Ok((status, String::new()));
-        }
-        let bytes = read(response, max).await?;
+        let status = response.status();
+        let bytes = if status.is_success() { read(response, max).await? } else { Vec::new() };
+        Ok((status.as_u16(), bytes))
+    }
+
+    /// A robots.txt or a sitemap: its status and its text.
+    pub async fn file(&self, url: &Url, max: usize) -> Result<(u16, String)> {
+        let (status, bytes) = self.any(url, max).await?;
         // Sitemaps often come as files that are packed themselves.
         let bytes = if bytes.starts_with(&[0x1f, 0x8b]) { unpack(&bytes, max) } else { bytes };
         Ok((status, String::from_utf8_lossy(&bytes).into_owned()))

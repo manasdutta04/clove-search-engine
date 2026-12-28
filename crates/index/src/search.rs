@@ -7,6 +7,7 @@
 use crate::{
     build::Stats,
     facts::Facts,
+    icons::Icons,
     schema::{self, Fields},
     snippet::{self, Marked},
     spelling::Speller,
@@ -46,6 +47,7 @@ pub struct Searcher {
     pub stats: Stats,
     pub place: PathBuf,
     texts: Texts,
+    icons: Icons,
     pub weights: Weights,
 }
 
@@ -71,6 +73,8 @@ pub struct Hit {
     pub crumbs: String,
     /// What the site calls itself.
     pub site: Option<String>,
+    /// The icon of the site, as a small PNG.
+    pub icon: Option<Vec<u8>>,
     pub title: Marked,
     pub snippet: Marked,
     pub published: Option<i64>,
@@ -130,6 +134,7 @@ impl Searcher {
             suggester: Suggester::new(read_counts(&place.join("suggestions.tsv"))?),
             stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
             texts: Texts::open(&place)?,
+            icons: Icons::open(&place)?,
             place,
             weights: Weights::default(),
         })
@@ -199,7 +204,8 @@ impl Searcher {
                     tracing::error!("cannot read the text of a page: {e:#}");
                     String::new()
                 });
-                c.show(&text, &wanted)
+                let icon = self.icons.get(c.url.host_str().unwrap_or(""));
+                Hit { icon, ..c.show(&text, &wanted) }
             })
             .collect();
         let spelling = self.spelling(query, total);
@@ -494,6 +500,7 @@ impl Candidate {
         Hit {
             crumbs: address::breadcrumb(&self.url),
             site: self.facts.site,
+            icon: None,
             url: self.url.into(),
             title: snippet::mark(&title, wanted),
             snippet: snippet::snippet(text, &self.description, wanted),

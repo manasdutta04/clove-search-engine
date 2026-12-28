@@ -51,6 +51,11 @@ clove-search index --crawl data/crawl --crawl data/wikipedia
 `--lang simple` is a good start: it is seventy times smaller. The texts are under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so the source has to stay with them.
 
+## Icons of sites
+
+`clove-search icons` asks the sites of a crawl for their icons, and puts them into the index. It obeys
+robots.txt, and each site is asked once. An icon takes about 1 KB. Without them, results have letters.
+
 ## On a server
 
 ```
