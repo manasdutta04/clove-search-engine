@@ -23,7 +23,7 @@ https://www.diabetes.org.uk/
 https://www.mind.org.uk/
 https://www.nimh.nih.gov/health
 https://www.niddk.nih.gov/health-information
-https://kidshealth.org/
+https://www.nemours.org/kidshealth
 https://www.womenshealth.gov/
 https://www.aad.org/public
 https://www.sleepfoundation.org/
@@ -203,13 +203,13 @@ https://uidai.gov.in/
 https://www.digilocker.gov.in/
 https://www.passportindia.gov.in/
 https://www.isro.gov.in/
-https://pib.gov.in/
+https://www.pib.gov.in/
 https://www.pmindia.gov.in/en/
 https://eci.gov.in/
 https://ncert.nic.in/
 https://www.cbse.gov.in/
 https://www.ugc.gov.in/
-https://upsc.gov.in/
+https://www.upsc.gov.in/
 https://ssc.gov.in/
 https://nta.ac.in/
 https://www.wb.gov.in/
@@ -218,7 +218,7 @@ https://www.tn.gov.in/
 https://www.kerala.gov.in/
 https://www.iitb.ac.in/
 https://www.iitkgp.ac.in/
-https://www.iitd.ac.in/
+https://home.iitd.ac.in/
 https://www.du.ac.in/
 https://www.jnu.ac.in/
 https://www.ndtv.com/
@@ -252,7 +252,7 @@ https://www.theguardian.com/international
 https://www.cnn.com/
 https://www.nbcnews.com/
 https://www.cbsnews.com/
-https://abcnews.go.com/
+https://abcnews.com/
 https://www.usatoday.com/
 https://www.independent.co.uk/
 https://news.sky.com/

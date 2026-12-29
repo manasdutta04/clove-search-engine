@@ -50,7 +50,7 @@ https://www.who.int/
 https://my.clevelandclinic.org/health
 https://www.nih.gov/
 https://www.cancer.org/
-https://www.health.harvard.edu/
+https://www.harvardhealth.org/
 # News
 https://www.bbc.com/news
 https://www.theguardian.com/international
@@ -240,7 +240,7 @@ https://www.openculture.com/
 https://kottke.org/
 https://daringfireball.net/
 https://pluralistic.net/
-https://www.gwern.net/
+https://gwern.net/
 https://paulgraham.com/articles.html
 https://xkcd.com/
 https://what-if.xkcd.com/
