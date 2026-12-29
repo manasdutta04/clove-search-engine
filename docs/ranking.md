@@ -75,7 +75,7 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | In another language than the one you chose | 0.4 |
 
 If the search names a document that one office issues, up to 300 pages of that office are looked at too, even if
-they have only one word of the search. Its front page always counts as a page about the document. So far this is for Aadhaar, PAN, voter cards and provident funds of India.
+they have only one word of the search. Its front page, and pages with "home" in the title, always count as pages about the document. So far this is for Aadhaar, PAN, voter cards and provident funds of India.
 "Voter card" is taken as the Indian one, unless the search names another country.
 
 ## 4. Variety

@@ -527,7 +527,9 @@ impl Searcher {
             {
                 c.factor(w.how_to_article, "an article about the thing, not about how to do it");
             }
-            if issues && (c.url.path() == "/" || meaning::share(&topic, &short_places) > 0.0) {
+            // Services for citizens often start at a longer address, with a title such as `Member Home`.
+            let entrance = c.url.path() == "/" || whole_title.contains("home");
+            if issues && (entrance || meaning::share(&topic, &short_places) > 0.0) {
                 c.factor(w.office, "the office that issues this");
                 c.fine_with_little_text();
             } else if service && meaning::is_foreign(words, c.url.host_str().unwrap_or("")) {
