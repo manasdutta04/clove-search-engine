@@ -58,7 +58,7 @@ weights! {
     /// For articles of an encyclopedia, if the search asks how to do something.
     how_to_article: 0.6,
     /// For the sites of governments, if the search is about a public service.
-    service: 1.25,
+    service: 2.0,
     /// For the offices of another country than the search names.
     foreign: 0.25,
     /// For other pages that do not name the country, if the search is about a public service.

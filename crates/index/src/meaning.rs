@@ -155,6 +155,40 @@ pub fn wants_service(words: &[String]) -> bool {
     words.iter().any(|w| SERVICE.contains(&w.as_str()))
 }
 
+/// What people want to do with a document, not which one it is.
+pub fn is_action(word: &str) -> bool {
+    const ACTIONS: &[&str] = &[
+        "apply",
+        "application",
+        "renew",
+        "renewal",
+        "register",
+        "registration",
+        "download",
+        "online",
+        "new",
+        "get",
+        "check",
+        "status",
+        "track",
+        "tracking",
+        "file",
+        "filing",
+        "form",
+        "fee",
+        "replace",
+        "lost",
+        "claim",
+        "pay",
+        "payment",
+        "update",
+        "change",
+        "login",
+        "official",
+    ];
+    ACTIONS.contains(&word)
+}
+
 /// The site of a government.
 pub fn is_government(host: &str) -> bool {
     const PARTS: &[&str] = &["gov", "gouv", "gob", "govt", "nic", "gc"];
@@ -245,6 +279,7 @@ mod tests {
         let words = |s: &str| tokens::words(s);
         assert!(wants_instructions(&words("how to boil eggs")) && !wants_instructions(&words("how to")));
         assert!(gives_instructions(&words("Boiled Eggs: How to Make Them")));
+        assert!(is_action("renewal") && !is_action("passport"));
         assert!(wants_service(&words("passport renewal india")) && !wants_service(&words("india")));
         for host in ["www.gov.uk", "uidai.gov.in", "samastipur.nic.in", "www.irs.gov", "impots.gouv.fr"] {
             assert!(is_government(host), "{host}");

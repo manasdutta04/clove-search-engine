@@ -4,6 +4,8 @@ use crate::tokens;
 use clove_core::page::Page;
 use std::collections::HashMap;
 
+pub const LITTLE_TEXT: &str = "little text";
+
 /// From 0 (worthless) to 1 (nothing wrong), with the reasons for what was taken off.
 pub fn quality(page: &Page, words: &[String]) -> (f32, Vec<&'static str>) {
     let mut score = 1.0;
@@ -13,7 +15,7 @@ pub fn quality(page: &Page, words: &[String]) -> (f32, Vec<&'static str>) {
         reasons.push(reason);
     };
     if words.len() < 40 {
-        take(0.6, "little text");
+        take(0.6, LITTLE_TEXT);
     }
     if page.signals.link_share > 0.7 && words.len() > 40 {
         take(0.8, "mostly links");

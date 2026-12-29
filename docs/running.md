@@ -58,9 +58,9 @@ sites to begin with. A few pages of each are enough to find them by their name:
 clove-search crawl --folder data/sites --sites-of data/wikipedia --pages-per-host 3 --pages 100000
 ```
 
-`seeds/howto.txt` and `seeds/everyday.txt` have sites about food, health, homes, shopping, travel and sport. Give those more
-pages of each host, and add `--only-seeds` to stay on them. With
-`--known data/other`, pages of another crawl are not visited again.
+`seeds/everyday.txt` has sites about food, health, homes, shopping, travel and sport, and
+`seeds/howto.txt` has instructions and Indian public services. Give those more pages of each host, and add
+`--only-seeds` to stay on them. With `--known data/other`, pages of another crawl are not visited again.
 
 ## Icons of sites
 

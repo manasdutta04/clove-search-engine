@@ -6,7 +6,7 @@ place. The numbers here are the ones in the code: if they differ, that is a bug.
 ## 1. Which pages fit
 
 A page has to have every word of the search, somewhere. Small words such as "the" and "how" help
-but are not needed. If fewer than 300 pages have all words of a longer search, pages that miss up to
+but are not needed. If fewer than 300 pages have all words of a longer search, or if it is about a public service, pages that miss up to
 a third of them may come in between, with a lower score. The name of a country is never left out.
 
 Where a word stands decides how much it counts (BM25, times these factors):
@@ -65,7 +65,8 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | Misses a word of the search | 0.6 |
 | The search asks how to do something, and the page says "how to" | 1.25 |
 | The search asks how to do something, and the page is an encyclopedia article | 0.6 |
-| The search is about a public service, such as a passport, and the site is a government's | 1.25 |
+| The search is about a public service, such as a passport, and a government's site has a page about it in its title or address | 2 |
+| That page has little text, but other sites link to it | the loss for little text is taken back |
 | The same, but the search names a country and the office is one of another country | 0.25 |
 | The same, but neither the site nor the title is about that country | 0.6 |
 | In another language than the one you chose | 0.4 |

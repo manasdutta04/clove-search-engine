@@ -1,0 +1,26 @@
+# Searches that had no good answer before seeds/howto.txt was crawled. Never used to tune the ranking.
+#
+how to boil an egg => wikihow.com/Boil-Eggs loveandlemons.com gimmesomeoven.com eggs.ca incredibleegg.org natashaskitchen.com downshiftology.com inspiredtaste.net archanaskitchen.com/recipe/boiled
+remove coffee stains => wikihow.com/Remove-Coffee-Stains tide.com mollymaid.com/practically-spotless
+how to unclog a sink drain => wikihow.com/Unclog familyhandyman.com thespruce.com bobvila.com
+how to change a flat tyre => wikihow.com/Change-a-Tire
+how to tie a necktie => wikihow.com/Tie-a-Tie animatedknots.com
+growing tomatoes at home => almanac.com savvygardening.com gardeningknowhow.com epicgardening.com
+homemade bread recipe => kingarthurbaking.com bbcgoodfood.com loveandlemons.com tasteofhome.com natashaskitchen.com sallysbakingaddiction.com
+butter chicken recipe => ranveerbrar.com indianhealthyrecipes.com recipetineats.com whiskaffair.com cookwithmanali.com ministryofcurry.com hebbarskitchen.com sanjeevkapoor.com vegrecipesofindia.com
+paneer recipe => vegrecipesofindia.com indianhealthyrecipes.com ranveerbrar.com cookwithmanali.com whiskaffair.com hebbarskitchen.com ministryofcurry.com spiceupthecurry.com tarladalal.com sanjeevkapoor.com
+kosha mangsho => bongeats.com
+fluffy pancakes => loveandlemons.com natashaskitchen.com inspiredtaste.net gimmesomeoven.com allrecipes.com sallysbakingaddiction.com bbcgoodfood.com recipetineats.com
+driving licence delhi => transport.delhi.gov.in
+apply for pan card => utiitsl.com pan.utiitsl.com incometax.gov.in
+india visa online => indianvisaonline.gov.in
+epf withdrawal => epfindia.gov.in
+speed post tracking => indiapost.gov.in
+fixed deposit interest rates => bankbazaar.com rbi.org.in
+company registration india => indiafilings.com startupindia.gov.in mca.gov.in
+udyam registration => udyamregistration.gov.in
+national scholarship portal => scholarships.gov.in
+ignou admission => ignou.ac.in
+green card application usa => uscis.gov usa.gov
+us visa application => uscis.gov usa.gov travel.state.gov
+weather forecast india => mausam.imd.gov.in

@@ -393,3 +393,28 @@ fn strange_searches_are_harmless() {
         find(s, &Wishes::default());
     }
 }
+
+#[test]
+fn the_office_comes_first_even_with_little_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let office = "https://www.passportindia.gov.in/psp";
+    let mut form = page(office, "Passport Seva", "", &[]);
+    form.body = String::new();
+    store.add(&form).unwrap();
+    for n in 0..3 {
+        store
+            .add(&page(
+                &format!("https://money{n}.example.net/passport"),
+                &format!("Passport guide {n}"),
+                "Passport renewal in India: the fees and documents.",
+                &[(office, "passport office")],
+            ))
+            .unwrap();
+    }
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let found = searcher.search(&Query::parse("passport renewal india"), &Wishes::default()).unwrap();
+    assert_eq!(found.hits[0].url, office);
+}

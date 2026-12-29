@@ -199,7 +199,8 @@ impl Searcher {
         // Few pages have every word. One that misses a word may still be a better answer than one that
         // has all of them somewhere.
         let needed = words.iter().filter(|w| !tokens::is_common(w)).count();
-        if found.len() < CANDIDATES && needed >= 3 {
+        // Official sites often say very little, so for a public service this always counts.
+        if needed >= 3 && (found.len() < CANDIDATES || meaning::wants_service(&words)) {
             let (mut loose, _) = self.candidates(query, &words, wishes, true)?;
             let known: HashSet<String> = found.iter().map(|c| c.url.to_string()).collect();
             for c in loose.iter_mut().filter(|c| !known.contains(c.url.as_str())) {
@@ -464,6 +465,7 @@ impl Searcher {
                 (word.clone(), meaning::forms(word), (pages / there).ln().max(0.1))
             })
             .collect();
+        let topic: Vec<_> = weighed.iter().filter(|w| !meaning::is_action(&w.0)).cloned().collect();
         for c in found.iter_mut() {
             if official.contains(&address::same_page_key(&c.url)) {
                 c.factor(w.official, "the official site, as an article with this name says");
@@ -474,6 +476,11 @@ impl Searcher {
             let whole_title: HashSet<String> = title_words.into_iter().collect();
             let mut short_places = whole_title.clone();
             short_places.extend(meaning::address_words(c.url.path()));
+            if service && let Some(host) = c.url.host_str().filter(|h| meaning::is_government(h)) {
+                // `passportindia.gov.in` is about passports.
+                let named = |w: &&(String, Vec<String>, f32)| w.0.len() >= 4 && host.contains(&w.0);
+                short_places.extend(topic.iter().filter(named).map(|w| w.0.clone()));
+            }
             let share = meaning::share(&weighed, &short_places);
             if share > 0.0 && !(c.facts.home && weighed.len() == 1) {
                 c.factor(1.0 + w.title_share * share, "words of the search are in its title or address");
@@ -489,8 +496,15 @@ impl Searcher {
                 c.factor(w.foreign, "an office of another country");
             } else if service && meaning::is_elsewhere(words, c.url.host_str().unwrap_or(""), &short_places) {
                 c.factor(w.elsewhere, "its title does not name the country");
-            } else if service && share >= 0.3 && meaning::is_government(c.url.host_str().unwrap_or("")) {
+            } else if service
+                && meaning::share(&topic, &short_places) >= 0.5
+                && meaning::is_government(c.url.host_str().unwrap_or(""))
+            {
                 c.factor(w.service, "a public office, for a public service");
+                // The start page of an office is often a form with hardly any text.
+                if c.facts.votes > 0 && c.facts.faults.len() == 1 && c.facts.faults[0] == crate::quality::LITTLE_TEXT {
+                    c.factor(1.0 / c.facts.quality, "little text is fine for an office that others link to");
+                }
             }
             if !wanted.is_empty() && title == wanted {
                 c.factor(w.exact_title, "its title is exactly the search");

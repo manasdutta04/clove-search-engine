@@ -1,6 +1,6 @@
 # How people ask how to do something, and for official services. Used to tune the ranking.
 #
-how to boil eggs => archanaskitchen.com/recipe/boiled-eggs-recipe simplyrecipes.com seriouseats.com
+how to boil eggs => archanaskitchen.com/recipe/boiled-eggs-recipe simplyrecipes.com seriouseats.com recipetineats.com/how-to-boil-eggs wikihow.com/Boil-Eggs eggs.ca/eggs101
 how to keep leeks fresh => marthastewart.com/how-to-store-leeks
 how to make crepes => sallysbakingaddiction.com/make-crepes kingarthurbaking.com allrecipes.com bbcgoodfood.com
 remove a trojan virus => bleepingcomputer.com/tutorials/how-to-remove-a-trojan support.microsoft.com
@@ -17,9 +17,9 @@ how to become a c++ developer => coursera.org/articles/c-plus-plus-developer
 freezing cake => sallysbakingaddiction.com/how-to-freeze-cakes
 plan a trip to kashmir => thrillophilia.com/how-to-plan-a-kashmir-trip holidify.com
 how to bake bread => kingarthurbaking.com/learn/bread
-growing tomatoes => almanac.com gardeningknowhow.com rhs.org.uk gardenersworld.com
+growing tomatoes => almanac.com gardeningknowhow.com rhs.org.uk gardenersworld.com savvygardening.com
 how to write a cv => resumegenius.com/blog/cv-help/how-to-write-a-cv
-unclog drain => thespruce.com/how-to-use-a-plunger bobvila.com familyhandyman.com
+unclog drain => thespruce.com/how-to-use-a-plunger bobvila.com familyhandyman.com wikihow.com/Unclog-a-Drain
 apply for national insurance number => gov.uk/apply-national-insurance-number
 file itr online india => incometax.gov.in cleartax.in
 passport renewal uk => gov.uk/apply-renew-passport gov.uk/renew-adult-passport
