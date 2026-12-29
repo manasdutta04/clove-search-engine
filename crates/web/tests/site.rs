@@ -49,6 +49,17 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
     let index = dir.path().join("index");
     let place = index.join(std::fs::read_to_string(index.join("current")).unwrap());
     clove_index::icons::write([("www.site1.com".to_string(), vec![1, 2, 3])].into_iter(), &place).unwrap();
+    let photo = clove_index::photos::Photo {
+        author: "Ann <b>".into(),
+        licence: "CC BY 2.0".into(),
+        licence_url: "https://creativecommons.org/licenses/by/2.0".into(),
+        page: "https://commons.wikimedia.org/wiki/File:Nutmeg.jpg".into(),
+        width: 250,
+        height: 200,
+        jpeg: vec![4, 5, 6],
+    };
+    let all = [("https://en.wikipedia.org/wiki/Nutmeg".to_string(), photo)];
+    clove_index::photos::write(all.into_iter(), &place).unwrap();
     dir
 });
 
@@ -114,10 +125,23 @@ async fn the_box_about_a_name_gives_its_source() {
 }
 
 #[tokio::test]
+async fn the_picture_in_the_box_names_its_maker() {
+    let page = text(get("/search?q=nutmeg").await).await;
+    assert!(page.contains(r#"src="data:image/jpeg;base64,BAUG""#));
+    assert!(page.contains(">Ann &lt;b&gt;</a>") && page.contains(">CC BY 2.0</a>"));
+    assert!(page.contains("https://commons.wikimedia.org/wiki/File:Nutmeg.jpg"));
+}
+
+#[tokio::test]
 async fn no_cookies_and_nothing_from_other_servers() {
-    for path in
-        PAGES.iter().chain(&["/style.css", "/search.js", "/suggest?q=cl", "/api/search?q=clove", "/opensearch.xml"])
-    {
+    for path in PAGES.iter().chain(&[
+        "/search?q=nutmeg",
+        "/style.css",
+        "/search.js",
+        "/suggest?q=cl",
+        "/api/search?q=clove",
+        "/opensearch.xml",
+    ]) {
         let response = get(path).await;
         let h = response.headers().clone();
         assert!(!h.contains_key(header::SET_COOKIE), "{path}");

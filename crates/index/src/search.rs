@@ -9,6 +9,7 @@ use crate::{
     facts::Facts,
     icons::Icons,
     meaning,
+    photos::Photos,
     schema::{self, Fields},
     snippet::{self, Marked},
     spelling::Speller,
@@ -49,6 +50,7 @@ pub struct Searcher {
     pub place: PathBuf,
     texts: Texts,
     icons: Icons,
+    photos: Photos,
     pub weights: Weights,
 }
 
@@ -105,6 +107,7 @@ pub struct About {
     pub text: String,
     pub url: String,
     pub official: Option<String>,
+    pub photo: Option<clove_crawl::photos::Photo>,
 }
 
 /// How many words of the search a page needs.
@@ -147,6 +150,7 @@ impl Searcher {
             stats: serde_json::from_slice(&fs::read(place.join("stats.json"))?)?,
             texts: Texts::open(&place)?,
             icons: Icons::open(&place)?,
+            photos: Photos::open(&place)?,
             place,
             weights: Weights::default(),
         })
@@ -274,6 +278,7 @@ impl Searcher {
             text: snippet::shorten(text.lines().next()?, 420),
             url: c.url.to_string(),
             official: c.facts.official.clone(),
+            photo: self.photos.get(c.url.as_str()),
         })
     }
 
@@ -569,7 +574,7 @@ impl Searcher {
 }
 
 /// Articles with fewer links from others are not used to say what a name means.
-const KNOWN: u32 = 20;
+pub const KNOWN: u32 = 20;
 
 /// Reasons that were already part of the first choice.
 fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {

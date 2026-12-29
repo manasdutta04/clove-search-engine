@@ -6,6 +6,7 @@ mod icons;
 mod import;
 mod index;
 mod measure;
+mod photos;
 mod serve;
 mod visit;
 mod wikipedia;
@@ -28,6 +29,8 @@ enum Command {
     Wikipedia(wikipedia::Args),
     /// Collect the icons of the sites in a crawl.
     Icons(icons::Args),
+    /// Collect free pictures for the best known articles of Wikipedia.
+    Photos(photos::Args),
     /// Show what the crawler sees on one page.
     Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
@@ -53,6 +56,7 @@ fn main() -> Result<()> {
         Command::Import(args) => import::run(args),
         Command::Wikipedia(args) => wikipedia::run(args),
         Command::Icons(args) => icons::run(args),
+        Command::Photos(args) => photos::run(args),
         Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
         Command::Find(args) => index::find(args),

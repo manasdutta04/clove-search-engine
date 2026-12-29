@@ -18,12 +18,16 @@ pub struct Build {
     /// Folder with the icons of sites, if there are any
     #[arg(long, default_value = "data/icons")]
     icons: PathBuf,
+    /// Folder with the pictures of articles, if there are any
+    #[arg(long, default_value = "data/photos")]
+    photos: PathBuf,
 }
 
 pub fn build(args: Build) -> Result<()> {
     let started = Instant::now();
     let stats = build::build(&args.crawl.iter().map(|c| c.join("pages")).collect::<Vec<_>>(), &args.folder)?;
     crate::icons::add(&args.icons, &args.folder)?;
+    crate::photos::add(&args.photos, &args.folder)?;
     tracing::info!(
         "{} pages in the index, {} links between {} sites, in {:.0?}",
         stats.pages,

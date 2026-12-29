@@ -100,6 +100,18 @@ impl Fetcher {
         Ok(self.any(url, max).await?.1)
     }
 
+    /// The status, how many seconds the server wants us to wait, and the content.
+    pub async fn patient(&self, url: &Url, max: usize) -> Result<(u16, Option<u64>, Vec<u8>)> {
+        if !self.may_visit(url) {
+            bail!("not a public address");
+        }
+        let response = self.files.get(url.clone()).send().await?;
+        let status = response.status();
+        let wait = response.headers().get(header::RETRY_AFTER).and_then(|v| v.to_str().ok()?.parse().ok());
+        let bytes = if status.is_success() { read(response, max).await? } else { Vec::new() };
+        Ok((status.as_u16(), wait, bytes))
+    }
+
     /// The status, and the content if that was good.
     async fn any(&self, url: &Url, max: usize) -> Result<(u16, Vec<u8>)> {
         if !self.may_visit(url) {

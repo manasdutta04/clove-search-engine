@@ -67,6 +67,15 @@ clove-search crawl --folder data/sites --sites-of data/wikipedia --pages-per-hos
 `clove-search icons` asks the sites of a crawl for their icons, and puts them into the index. It obeys
 robots.txt, and each site is asked once. An icon takes about 1 KB. Without them, results have letters.
 
+## Pictures of articles
+
+`clove-search photos` gets a small picture for the 50,000 best known articles of the Wikipedia import, and
+puts them into the index. Each takes about 13 KB. Only pictures under a free licence are taken, and the box
+shows who made each one. Articles about sex and gore get none.
+
+Set `CRAWLER_CONTACT` to a page or an address where Wikimedia can reach you. It then allows 200 questions a
+minute instead of 10, which makes this about an hour instead of more than three. It can be stopped and goes on later.
+
 ## On a small server
 
 The program loads up to 450 MB of the index into memory when it starts, and before it switches to a newer

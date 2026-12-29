@@ -4,6 +4,7 @@ pub mod farms;
 pub mod graph;
 pub mod icons;
 mod meaning;
+pub mod photos;
 pub mod quality;
 pub mod schema;
 pub mod search;

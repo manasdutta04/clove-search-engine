@@ -11,6 +11,7 @@ use clove_core::{
     shortcut::encode,
 };
 use clove_index::{
+    photos::Photo,
     search::{About, Hit, PER_PAGE, Results},
     snippet::Marked,
 };
@@ -133,6 +134,7 @@ fn about_box(a: &About) -> Html {
     let host = site.as_ref().and_then(|u| u.host_str()).map(|h| h.trim_start_matches("www.").to_string());
     html! {
         aside.about aria-label=(format!("About {}", a.name)) {
+            @if let Some(p) = &a.photo { (photo(p)) }
             h2 { (a.name) }
             @if !a.kind.is_empty() { p.kind { (a.kind) } }
             p.words { (a.text) }
@@ -145,7 +147,27 @@ fn about_box(a: &About) -> Html {
             p.source {
                 "From " a href=(a.url) rel="noreferrer noopener" { "Wikipedia" } ", "
                 a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer noopener" { "CC BY-SA 4.0" }
+                @if let Some(p) = &a.photo { (credit(p)) }
             }
+        }
+    }
+}
+
+/// A part of the page, like the icons. The words next to it say what it shows.
+fn photo(p: &Photo) -> Html {
+    let address = format!("data:image/jpeg;base64,{}", BASE64_STANDARD.encode(&p.jpeg));
+    html! { img.photo src=(address) alt="" width=(p.width) height=(p.height); }
+}
+
+/// Who made the picture, and what others may do with it. Free licences ask for this.
+fn credit(p: &Photo) -> Html {
+    html! {
+        br;
+        "Picture: "
+        a href=(p.page) rel="noreferrer noopener" { @if p.author.is_empty() { "Wikimedia" } @else { (p.author) } }
+        ", "
+        @if p.licence_url.is_empty() { (p.licence) } @else {
+            a href=(p.licence_url) rel="noreferrer noopener" { (p.licence) }
         }
     }
 }
