@@ -119,7 +119,7 @@ impl Crawler {
         } else {
             recover(&options, &store::segments(&options.folder.join("pages"))?)?
         };
-        frontier.wake();
+        frontier.wake(options.limits);
         let known = match options.refresh {
             Some(age) => old_pages(&options.folder.join("pages"), now() - age.as_secs() as i64)?,
             None => HashSet::new(),

@@ -45,6 +45,9 @@ pub struct Args {
     /// Most pages from one host
     #[arg(long, default_value_t = 1000)]
     pages_per_host: u32,
+    /// Stay on the hosts of the seeds, and do not follow links to others
+    #[arg(long)]
+    only_seeds: bool,
     /// Also visit pages again that are older than this many days
     #[arg(long)]
     refresh_days: Option<u64>,
@@ -86,6 +89,7 @@ pub fn run(args: Args) -> Result<()> {
             pages_per_host: args.pages_per_host,
             // More than this would never be visited, and only fill the memory.
             queue_per_host: Limits::default().queue_per_host.min(args.pages_per_host as usize * 20),
+            only_seeds: args.only_seeds,
             ..Limits::default()
         },
         refresh: args.refresh_days.map(|d| Duration::from_secs(d * 86_400)),

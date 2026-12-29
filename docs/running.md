@@ -59,7 +59,7 @@ clove-search crawl --folder data/sites --sites-of data/wikipedia --pages-per-hos
 ```
 
 `seeds/everyday.txt` has sites about food, health, homes, shopping, travel and sport. Give those more
-pages of each host.
+pages of each host, and add `--only-seeds` to stay on them.
 
 ## Icons of sites
 

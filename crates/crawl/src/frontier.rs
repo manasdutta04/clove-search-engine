@@ -22,11 +22,14 @@ pub struct Limits {
     pub queue_per_host: usize,
     /// Most hosts under one registered site.
     pub hosts_per_site: u32,
+    /// Visit nothing but the hosts of the seeds.
+    #[serde(default)]
+    pub only_seeds: bool,
 }
 
 impl Default for Limits {
     fn default() -> Self {
-        Limits { pages_per_host: 1000, queue_per_host: 5000, hosts_per_site: 50 }
+        Limits { pages_per_host: 1000, queue_per_host: 5000, hosts_per_site: 50, only_seeds: false }
     }
 }
 
@@ -123,8 +126,9 @@ impl Frontier {
         Frontier { limits, ..Frontier::default() }
     }
 
-    /// Call this after loading a saved frontier.
-    pub fn wake(&mut self) {
+    /// Call this after loading a saved frontier. The limits may be others than last time.
+    pub fn wake(&mut self, limits: Limits) {
+        self.limits = limits;
         let names: Vec<String> = self.hosts.keys().cloned().collect();
         for name in names {
             self.list(&name);
@@ -144,6 +148,9 @@ impl Frontier {
     pub fn add(&mut self, url: &Url, from: Option<&str>) -> bool {
         let Some(name) = url.host_str() else { return false };
         let site = address::site(name);
+        if self.limits.only_seeds && from.is_some() && !self.hosts.get(name).is_some_and(|h| h.seed) {
+            return false;
+        }
         if !self.hosts.contains_key(name) {
             if is_trap(url) {
                 return false;
@@ -220,6 +227,9 @@ impl Frontier {
     /// Puts a host among those that are ready, if it has something to visit.
     fn list(&mut self, name: &str) {
         let Some(host) = self.hosts.get_mut(name) else { return };
+        if self.limits.only_seeds && !host.seed {
+            return;
+        }
         let done = host.visited >= self.limits.pages_per_host || host.failures >= 8;
         if done {
             host.queue.clear();
@@ -307,6 +317,23 @@ mod tests {
     }
 
     #[test]
+    fn other_hosts_can_be_left_out() {
+        let mut f = Frontier::default();
+        f.add(&u("https://a.com/1"), None);
+        f.add(&u("https://b.com/1"), Some("a.com"));
+        let mut saved: Frontier = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
+        saved.wake(Limits { only_seeds: true, ..Limits::default() });
+        assert!(!saved.add(&u("https://c.com/1"), Some("a.com")));
+        assert!(saved.add(&u("https://a.com/2"), Some("a.com")));
+        let now = Instant::now();
+        assert_eq!(visit(&mut saved, now).as_deref(), Some("https://a.com/1"));
+        saved.finish("a.com", true, now);
+        assert_eq!(visit(&mut saved, now).as_deref(), Some("https://a.com/2"));
+        saved.finish("a.com", true, now);
+        assert!(matches!(saved.next(now), Next::Done));
+    }
+
+    #[test]
     fn the_same_page_only_once() {
         let mut f = Frontier::default();
         assert!(f.add(&u("https://a.com/x"), None));
@@ -359,13 +386,14 @@ mod tests {
         // The list keeps the score from when a host was added, so wake it again.
         f.ready.clear();
         f.hosts.values_mut().for_each(|h| h.listed = false);
-        f.wake();
+        f.wake(Limits::default());
         assert!(visit(&mut f, Instant::now()).unwrap().contains("popular"));
     }
 
     #[test]
     fn limits_and_traps() {
-        let mut f = Frontier::new(Limits { pages_per_host: 1, queue_per_host: 2, hosts_per_site: 2 });
+        let mut f =
+            Frontier::new(Limits { pages_per_host: 1, queue_per_host: 2, hosts_per_site: 2, only_seeds: false });
         for i in 0..5 {
             f.add(&u(&format!("https://a.com/{i}")), None);
             f.add(&u(&format!("https://h{i}.b.com/")), None);
@@ -383,7 +411,7 @@ mod tests {
         let mut f = Frontier::default();
         f.add(&u("https://a.com/x"), None);
         let mut g: Frontier = serde_json::from_str(&serde_json::to_string(&f).unwrap()).unwrap();
-        g.wake();
+        g.wake(Limits::default());
         assert!(!g.add(&u("https://a.com/x"), None));
         assert!(visit(&mut g, Instant::now()).is_some());
     }
