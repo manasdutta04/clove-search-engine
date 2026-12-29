@@ -131,6 +131,25 @@ async fn goes_on_from_the_pages_if_the_queue_was_lost() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn pages_of_another_crawl_are_not_visited_again() {
+    let (base, visits) = serve().await;
+    let (dir, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    {
+        let mut before = store::Store::open(&other.path().join("pages")).unwrap();
+        let links = ["/b", "/shelf/"].map(|p| Link { url: format!("{base}{p}"), ..Link::default() }).to_vec();
+        before.add(&Page { url: format!("{base}/a"), title: "A".into(), links, ..Page::default() }).unwrap();
+    }
+    let limits = Limits { only_seeds: true, ..Limits::default() };
+    let crawler = Crawler::open(Options { limits, ..options(dir.path()) }).unwrap();
+    crawler.seed([Url::parse(&format!("{base}/copy")).unwrap()]);
+    crawler.know(other.path()).unwrap();
+    crawler.run().await.unwrap();
+    let mut paths: Vec<String> = visits.lock().unwrap().iter().map(|v| v.0.clone()).collect();
+    paths.sort();
+    assert_eq!(paths, ["/b", "/copy", "/robots.txt", "/shelf/"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn refreshes_old_pages_and_notes_those_that_are_gone() {
     let (base, _) = serve().await;
     let dir = tempfile::tempdir().unwrap();

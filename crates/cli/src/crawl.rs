@@ -48,6 +48,10 @@ pub struct Args {
     /// Stay on the hosts of the seeds, and do not follow links to others
     #[arg(long)]
     only_seeds: bool,
+    /// Folder of another crawl. Its pages are not visited again, but their links are followed. Can be
+    /// given more than once
+    #[arg(long)]
+    known: Vec<PathBuf>,
     /// Also visit pages again that are older than this many days
     #[arg(long)]
     refresh_days: Option<u64>,
@@ -98,6 +102,9 @@ pub fn run(args: Args) -> Result<()> {
     tokio::runtime::Runtime::new()?.block_on(async {
         let crawler = Crawler::open(options)?;
         crawler.seed(seeds);
+        for folder in &args.known {
+            crawler.know(folder)?;
+        }
         let shown = crawler.clone();
         tokio::spawn(async move {
             loop {

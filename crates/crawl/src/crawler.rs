@@ -90,6 +90,12 @@ fn old_pages(folder: &Path, before: i64) -> Result<HashSet<String>> {
 /// from them what we have and where they lead.
 fn recover(options: &Options, files: &[PathBuf]) -> Result<Frontier> {
     let mut frontier = Frontier::new(options.limits);
+    learn(&mut frontier, options, files)?;
+    Ok(frontier)
+}
+
+/// Adds the pages in the files as known, and what they link to as waiting.
+fn learn(frontier: &mut Frontier, options: &Options, files: &[PathBuf]) -> Result<()> {
     let mut links = Vec::new();
     for file in files {
         for page in store::read(file)? {
@@ -105,7 +111,7 @@ fn recover(options: &Options, files: &[PathBuf]) -> Result<Frontier> {
             frontier.add(&target, Some(&from));
         }
     }
-    Ok(frontier)
+    Ok(())
 }
 
 impl Crawler {
@@ -144,6 +150,12 @@ impl Crawler {
         for url in urls {
             frontier.seed(&url);
         }
+    }
+
+    /// Reads the pages of another crawl. They are not visited again, but their links are followed.
+    /// Call this after the seeds are known, because they may limit which hosts are visited.
+    pub fn know(&self, folder: &Path) -> Result<()> {
+        learn(&mut lock(&self.frontier), &self.options, &store::segments(&folder.join("pages"))?)
     }
 
     /// Ends the crawl after the visits that are running.
