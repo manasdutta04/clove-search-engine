@@ -80,6 +80,19 @@ pub struct Stats {
     pub built: i64,
 }
 
+/// Makes one part of all parts. A search looks up every word in every part, and on a small server
+/// each of these may have to come from the disk.
+fn merge(index: &Index) -> Result<()> {
+    let parts = index.searchable_segment_ids()?;
+    if parts.len() > 1 {
+        let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 60_000_000)?;
+        writer.merge(&parts).wait()?;
+        writer.garbage_collect_files().wait()?;
+        writer.wait_merging_threads()?;
+    }
+    Ok(())
+}
+
 /// Builds a new index in `folder` from one or more folders of pages, and makes it the current one.
 pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
     let mut files = Vec::new();
@@ -129,6 +142,7 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
     })?;
     writer.commit()?;
     writer.wait_merging_threads()?;
+    merge(&index)?;
     texts.finish()?;
 
     let mut suggestions = suggestions.into_inner().unwrap_or_else(|e| e.into_inner());
