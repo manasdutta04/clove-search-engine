@@ -58,3 +58,14 @@ pub struct Signals {
     /// The page calls itself adult content.
     pub adult: bool,
 }
+
+impl Page {
+    /// The official site of what an encyclopedia article is about.
+    pub fn official(&self) -> Option<&str> {
+        let link = &self.links.first().filter(|_| self.mentions > 0)?.url;
+        let host = url::Url::parse(link).ok()?.host_str()?.trim_start_matches("www.").to_string();
+        // Templates that nobody filled in, and copies of sites that are gone.
+        let real = !["example.com", "example.org", "example.net", "web.archive.org"].contains(&host.as_str());
+        real.then_some(link)
+    }
+}

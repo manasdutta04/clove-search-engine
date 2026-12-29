@@ -51,6 +51,16 @@ clove-search index --crawl data/crawl --crawl data/wikipedia
 `--lang simple` is a good start: it is seventy times smaller. The texts are under
 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), so the source has to stay with them.
 
+Its articles also name the official sites of what they are about. That is a good and neutral list of
+sites to begin with. A few pages of each are enough to find them by their name:
+
+```
+clove-search crawl --folder data/sites --sites-of data/wikipedia --pages-per-host 3 --pages 100000
+```
+
+`seeds/everyday.txt` has sites about food, health, homes, shopping, travel and sport. Give those more
+pages of each host.
+
 ## Icons of sites
 
 `clove-search icons` asks the sites of a crawl for their icons, and puts them into the index. It obeys

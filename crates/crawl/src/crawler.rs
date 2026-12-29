@@ -353,7 +353,17 @@ impl Crawler {
             return known.clone();
         }
         let place = url.join("/robots.txt").expect("a fixed path");
-        let robots = match self.fetcher.file(&place, robots::MAX_BYTES).await {
+        let mut got = self.fetcher.file(&place, robots::MAX_BYTES).await;
+        if let Err(e) = &got {
+            // One lost connection must not close a site for the whole crawl.
+            tracing::debug!("{place}: {e:#}");
+            tokio::time::sleep(self.options.rest * 2).await;
+            got = self.fetcher.file(&place, robots::MAX_BYTES).await;
+            if let Err(e) = &got {
+                tracing::debug!("again {place}: {e:#}");
+            }
+        }
+        let robots = match got {
             Ok((200..=299, text)) => Robots::parse(&text, &self.options.name),
             // No file means no rules. A failing server means: stay away.
             Ok((400..=499, _)) => Robots::open(),
@@ -361,7 +371,10 @@ impl Crawler {
         };
         let robots = Arc::new(robots);
         lock(&self.robots).insert(key, robots.clone());
-        self.sitemaps(url, &robots).await;
+        // For a few pages of each host, the links on the front page are enough.
+        if self.options.limits.pages_per_host >= 20 {
+            self.sitemaps(url, &robots).await;
+        }
         robots
     }
 

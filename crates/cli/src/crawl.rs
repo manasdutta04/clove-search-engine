@@ -3,8 +3,14 @@ use clove_core::address;
 use clove_crawl::{
     crawler::{Crawler, Options},
     frontier::Limits,
+    store,
 };
-use std::{path::PathBuf, time::Duration};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    time::Duration,
+};
+use url::Url;
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -14,6 +20,10 @@ pub struct Args {
     /// File with one address on each line
     #[arg(long)]
     seeds: Vec<PathBuf>,
+    /// Folder of a Wikipedia import. Begins with the official sites that its articles name, the best
+    /// known first
+    #[arg(long)]
+    sites_of: Option<PathBuf>,
     /// The name of the crawler in robots.txt
     #[arg(long, env = "CRAWLER_NAME", default_value = "web-index-bot")]
     name: String,
@@ -59,6 +69,11 @@ pub fn run(args: Args) -> Result<()> {
             seeds.push(address::clean(line).with_context(|| format!("not a web address: {line}"))?);
         }
     }
+    if let Some(folder) = &args.sites_of {
+        let sites = official_sites(folder)?;
+        tracing::info!("{} official sites", sites.len());
+        seeds.extend(sites);
+    }
     let options = Options {
         folder: args.folder,
         name: args.name,
@@ -67,7 +82,12 @@ pub fn run(args: Args) -> Result<()> {
         pages: args.pages,
         time: Duration::from_secs(args.minutes * 60),
         rest: Duration::from_secs_f32(args.rest),
-        limits: Limits { pages_per_host: args.pages_per_host, ..Limits::default() },
+        limits: Limits {
+            pages_per_host: args.pages_per_host,
+            // More than this would never be visited, and only fill the memory.
+            queue_per_host: Limits::default().queue_per_host.min(args.pages_per_host as usize * 20),
+            ..Limits::default()
+        },
         refresh: args.refresh_days.map(|d| Duration::from_secs(d * 86_400)),
         allow_private: false,
     };
@@ -92,4 +112,20 @@ pub fn run(args: Args) -> Result<()> {
         tracing::info!("done: {}", crawler.progress());
         Ok(())
     })
+}
+
+/// The official sites that the articles name, and the front page of each.
+fn official_sites(folder: &Path) -> Result<Vec<Url>> {
+    let mut found = Vec::new();
+    for segment in store::segments(&folder.join("pages"))? {
+        for page in store::read(&segment)? {
+            if let Some(url) = page.official().and_then(address::clean) {
+                found.push((page.mentions, url));
+            }
+        }
+    }
+    found.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let mut seen = HashSet::new();
+    let with_front = found.into_iter().flat_map(|(_, url)| [url.join("/").ok(), Some(url)]).flatten();
+    Ok(with_front.filter(|u| seen.insert(u.clone())).collect())
 }

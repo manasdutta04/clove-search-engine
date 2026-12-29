@@ -378,7 +378,7 @@ fn document(
         mentions: page.mentions,
         site: g.name_of(host),
         also: page.names.iter().map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
-        official: (page.mentions > 0).then(|| page.links.first().map(|l| l.url.clone())).flatten(),
+        official: page.official().map(str::to_string),
     };
     let mut d = TantivyDocument::default();
     d.add_text(f.url, url.as_str());
