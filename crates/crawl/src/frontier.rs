@@ -186,15 +186,17 @@ impl Frontier {
     /// with `www.`. That is the same page for us, so it would count as seen, but it still needs
     /// a visit. It gets one, and no more, so that two addresses cannot send us in circles.
     pub fn follow(&mut self, from: &Url, to: &Url) -> bool {
+        // A seed that moved to another host is still a seed.
+        let seed = from.host_str().and_then(|h| self.hosts.get(h)).is_some_and(|h| h.seed);
         if address::same_page_key(from) != address::same_page_key(to) {
-            return self.add(to, from.host_str());
+            // If the front page has a new name, the whole site has. Other pages can lead anywhere.
+            let whole_site = seed && from.path() == "/" && from.query().is_none();
+            return self.add(to, if whole_site { None } else { from.host_str() });
         }
         if from == to || !self.moved.insert(hash(to.as_str())) {
             return false;
         }
         self.seen.remove(&hash(&address::same_page_key(to)));
-        // A seed that moved to another host is still a seed.
-        let seed = from.host_str().and_then(|h| self.hosts.get(h)).is_some_and(|h| h.seed);
         self.add(to, if seed { None } else { from.host_str() })
     }
 
@@ -291,6 +293,16 @@ mod tests {
 
     fn u(s: &str) -> Url {
         Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn a_seed_with_a_new_name_is_followed() {
+        let mut f = Frontier::new(Limits { only_seeds: true, ..Limits::default() });
+        f.seed(&u("https://old.example/"));
+        assert!(!f.follow(&u("https://old.example/partner"), &u("https://other.example/")));
+        assert!(f.follow(&u("https://old.example/"), &u("https://new.example/")));
+        assert!(f.add(&u("https://new.example/help"), Some("new.example")));
+        assert!(!f.follow(&u("https://new.example/"), &u("https://old.example/")), "no circles");
     }
 
     fn visit(f: &mut Frontier, now: Instant) -> Option<String> {
