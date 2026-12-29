@@ -36,6 +36,9 @@ pub(crate) fn hash(value: &str) -> u64 {
 /// Where the newest copy of a page is.
 #[derive(Clone, Copy)]
 struct Place {
+    /// From an import of an encyclopedia. It knows more about a page than a visit can tell, such as
+    /// its other names, so it wins over a visit even if that is newer.
+    article: bool,
     file: u32,
     line: u32,
     fetched: i64,
@@ -213,7 +216,13 @@ fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
         let (mut found, mut hosts, mut looks) = (Vec::new(), HashSet::new(), Vec::new());
         for (line, page) in store::read(file)?.enumerate() {
             let Some(url) = address::clean(&page.url) else { continue };
-            let place = Place { file: number, line: line as u32, fetched: page.fetched, gone: page.gone };
+            let place = Place {
+                file: number,
+                line: line as u32,
+                fetched: page.fetched,
+                gone: page.gone,
+                article: page.mentions > 0,
+            };
             let key = hash(&address::same_page_key(&url));
             hosts.insert(farms::site_of(&url));
             if let Some(look) = farms::suspect(&page, &url, key) {
@@ -226,7 +235,7 @@ fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
         suspects.lock().unwrap_or_else(|e| e.into_inner()).extend(looks);
         let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
         for (key, place) in found {
-            let order = |p: &Place| (p.fetched, p.file, p.line);
+            let order = |p: &Place| (p.article, p.fetched, p.file, p.line);
             if all.get(&key).is_none_or(|p| order(p) < order(&place)) {
                 all.insert(key, place);
             }

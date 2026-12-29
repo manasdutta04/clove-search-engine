@@ -186,6 +186,21 @@ fn a_site_has_the_name_that_it_gives_itself() {
 }
 
 #[test]
+fn an_imported_article_wins_over_a_visit() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let url = "https://en.wikipedia.org/wiki/World_War_II";
+    let article = page(url, "World War II - Wikipedia", "A global conflict.", &[]);
+    store.add(&Page { mentions: 9000, names: vec!["World War 2".into()], fetched: 1, ..article }).unwrap();
+    store.add(&Page { fetched: 2, ..page(url, "World War II - Wikipedia", "Jump to content.", &[]) }).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let found = searcher.search(&Query::parse("world war 2"), &Wishes::default()).unwrap();
+    assert_eq!((found.total, found.hits[0].url.as_str()), (1, url));
+}
+
+#[test]
 fn the_official_site_comes_before_the_article_about_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut store = Store::open(&dir.path().join("pages")).unwrap();
