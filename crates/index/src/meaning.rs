@@ -19,6 +19,7 @@ const PAIRS: &[(&str, &str)] = &[
     ("mould", "mold"),
     ("cv", "resume"),
     ("aadhaar", "aadhar"),
+    ("pf", "epf"),
 ];
 
 /// They look like forms of verbs, but are words of their own.
@@ -139,7 +140,8 @@ pub fn offices(words: &[String]) -> Vec<&'static str> {
         out.push("eci.gov.in");
     }
     if any(&["epf", "epfo", "uan"]) || any(&["pf"]) && any(&["withdrawal", "balance", "claim", "account", "passbook"]) {
-        out.push("epfindia.gov.in");
+        // The office moved to the first. Its services for members are still on the second.
+        out.extend(["epfo.gov.in", "epfindia.gov.in"]);
     }
     out
 }
@@ -307,7 +309,7 @@ mod tests {
         assert_eq!(first("aadhar card download"), Some("uidai.gov.in"));
         assert_eq!(first("link PAN with Aadhaar"), Some("incometax.gov.in"));
         assert_eq!(first("voter id card"), Some("eci.gov.in"));
-        assert_eq!(first("pf balance"), Some("epfindia.gov.in"));
+        assert_eq!(first("pf balance"), Some("epfo.gov.in"));
         for other in ["frying pan", "peter pan", "voter id", "us voter card", "uk voter card", "pf", "id card"] {
             assert_eq!(first(other), None, "{other}");
         }
