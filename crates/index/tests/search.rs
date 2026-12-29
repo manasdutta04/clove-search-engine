@@ -225,7 +225,7 @@ fn the_official_site_comes_before_the_article_about_it() {
     assert_eq!(hits[0].url, "https://www.paper.example/");
     assert!(hits[0].reasons.iter().any(|r| r.0.starts_with("the official site")));
     // Only for the name itself.
-    assert!(find("paper archive library").iter().all(|h| h.reasons.iter().all(|r| !r.0.starts_with("the official"))));
+    assert!(find("paper archive review").iter().all(|h| h.reasons.iter().all(|r| !r.0.starts_with("the official"))));
 }
 
 #[test]

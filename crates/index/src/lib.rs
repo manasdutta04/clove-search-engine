@@ -3,6 +3,7 @@ pub mod facts;
 pub mod farms;
 pub mod graph;
 pub mod icons;
+mod meaning;
 pub mod quality;
 pub mod schema;
 pub mod search;

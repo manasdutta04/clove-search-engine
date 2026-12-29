@@ -8,6 +8,7 @@ use crate::{
     build::Stats,
     facts::Facts,
     icons::Icons,
+    meaning,
     schema::{self, Fields},
     snippet::{self, Marked},
     spelling::Speller,
@@ -195,17 +196,20 @@ impl Searcher {
         let words: Vec<String> = query.words.iter().flat_map(|w| tokens::words(w)).collect();
         let (mut found, total) = self.candidates(query, &words, wishes, false)?;
         self.order(&mut found, query, &words, wishes);
-        // Too few pages have every word. Pages that miss one or two come after them.
+        // Few pages have every word. One that misses a word may still be a better answer than one that
+        // has all of them somewhere.
         let needed = words.iter().filter(|w| !tokens::is_common(w)).count();
-        if found.len() < PER_PAGE * 2 && needed >= 3 {
+        if found.len() < CANDIDATES && needed >= 3 {
             let (mut loose, _) = self.candidates(query, &words, wishes, true)?;
             let known: HashSet<String> = found.iter().map(|c| c.url.to_string()).collect();
-            loose.retain(|c| !known.contains(c.url.as_str()));
-            for c in &mut loose {
-                c.reasons.push(("not all words are on the page".into(), 1.0));
+            for c in loose.iter_mut().filter(|c| !known.contains(c.url.as_str())) {
+                c.factor(self.weights.missing, "not all words are on the page");
             }
             self.order(&mut loose, query, &words, wishes);
-            found.extend(loose);
+            let better: HashSet<String> = loose.iter().map(|c| c.url.to_string()).collect();
+            found.retain(|c| !better.contains(c.url.as_str()));
+            loose.extend(found);
+            found = loose;
         }
         let total = total.max(found.len());
         let found = if query.sites.is_empty() { mix(found, self.weights.same_site) } else { found };
@@ -276,10 +280,24 @@ impl Searcher {
             (f.description, w.body),
             (f.body, w.body),
         ];
-        let parts = parts
-            .into_iter()
-            .map(|(field, boost)| Box::new(BoostQuery::new(self.word(field, word), boost)) as Box<dyn Lookup>);
-        Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), w.others))
+        let mut all: Vec<Box<dyn Lookup>> = Vec::new();
+        for (field, boost) in parts {
+            all.push(Box::new(BoostQuery::new(self.word(field, word), boost)));
+        }
+        // Only in the short places. In the text they would find too much, and cost too much.
+        let searcher = self.reader.searcher();
+        for form in meaning::forms(word) {
+            for (field, boost) in &parts[..4] {
+                let term = Term::from_field_text(*field, &form);
+                if searcher.doc_freq(&term).is_ok_and(|n| n > 0) {
+                    all.push(Box::new(BoostQuery::new(self.word(*field, &form), boost * w.form)));
+                }
+            }
+        }
+        for place in meaning::country(word) {
+            all.push(Box::new(ConstScoreQuery::new(self.word(f.sites, place), w.country)));
+        }
+        Box::new(DisjunctionMaxQuery::with_tie_breaker(all, w.others))
     }
 
     /// Words next to each other, in one of the fields.
@@ -307,7 +325,10 @@ impl Searcher {
         let mut needed: Vec<(Occur, Box<dyn Lookup>)> = Vec::new();
         for word in words {
             if only_common || !tokens::is_common(word) {
-                needed.push((if loose { Occur::Should } else { Occur::Must }, self.anywhere(word)));
+                needed.push((
+                    if loose && meaning::country(word).is_empty() { Occur::Should } else { Occur::Must },
+                    self.anywhere(word),
+                ));
             } else {
                 all.push((Occur::Should, Box::new(BoostQuery::new(self.anywhere(word), 0.2))));
             }
@@ -315,7 +336,9 @@ impl Searcher {
         if !needed.is_empty() {
             let n = needed.len();
             let group = if loose {
-                BooleanQuery::with_minimum_required_clauses(needed, n - (n / 3).max(1))
+                // A country is never left out: the rules of another one would mislead.
+                let free = needed.iter().filter(|(occur, _)| *occur == Occur::Should).count();
+                BooleanQuery::with_minimum_required_clauses(needed, free.saturating_sub((n / 3).max(1)))
             } else {
                 BooleanQuery::new(needed)
             };
@@ -427,12 +450,48 @@ impl Searcher {
             })
             .filter_map(|c| Some(address::same_page_key(&address::clean(c.facts.official.as_ref()?)?)))
             .collect();
+        let asks_how = meaning::wants_instructions(words);
+        let service = meaning::wants_service(words);
+        let searcher = self.reader.searcher();
+        let pages = searcher.num_docs() as f32 + 1.0;
+        // A country counts by the site too, so its name need not be in the title.
+        let weighed: Vec<(String, Vec<String>, f32)> = wanted
+            .iter()
+            .filter(|w| !tokens::is_common(w) && meaning::country(w).is_empty())
+            .map(|word| {
+                let term = Term::from_field_text(self.fields.body, word);
+                let there = searcher.doc_freq(&term).unwrap_or(0) as f32 + 1.0;
+                (word.clone(), meaning::forms(word), (pages / there).ln().max(0.1))
+            })
+            .collect();
         for c in found.iter_mut() {
             if official.contains(&address::same_page_key(&c.url)) {
                 c.factor(w.official, "the official site, as an article with this name says");
             }
             let title = tokens::words(crate::suggest::title_name(&c.title));
-            let whole_title: HashSet<String> = tokens::words(&c.title).into_iter().collect();
+            let title_words = tokens::words(&c.title);
+            let instructions = asks_how && meaning::gives_instructions(&title_words);
+            let whole_title: HashSet<String> = title_words.into_iter().collect();
+            let mut short_places = whole_title.clone();
+            short_places.extend(meaning::address_words(c.url.path()));
+            let share = meaning::share(&weighed, &short_places);
+            if share > 0.0 && !(c.facts.home && weighed.len() == 1) {
+                c.factor(1.0 + w.title_share * share, "words of the search are in its title or address");
+            }
+            if instructions && share >= 0.5 {
+                c.factor(w.how_to, "it says how to do something");
+            } else if asks_how
+                && (c.facts.mentions > 0 || address::site(c.url.host_str().unwrap_or("")) == "wikipedia.org")
+            {
+                c.factor(w.how_to_article, "an article about the thing, not about how to do it");
+            }
+            if service && meaning::is_foreign(words, c.url.host_str().unwrap_or("")) {
+                c.factor(w.foreign, "an office of another country");
+            } else if service && meaning::is_elsewhere(words, c.url.host_str().unwrap_or(""), &short_places) {
+                c.factor(w.elsewhere, "its title does not name the country");
+            } else if service && share >= 0.3 && meaning::is_government(c.url.host_str().unwrap_or("")) {
+                c.factor(w.service, "a public office, for a public service");
+            }
             if !wanted.is_empty() && title == wanted {
                 c.factor(w.exact_title, "its title is exactly the search");
             } else if !meaning.is_empty() && meaning.iter().all(|w| whole_title.contains(*w)) {

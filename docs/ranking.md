@@ -6,8 +6,8 @@ place. The numbers here are the ones in the code: if they differ, that is a bug.
 ## 1. Which pages fit
 
 A page has to have every word of the search, somewhere. Small words such as "the" and "how" help
-but are not needed. If fewer than 20 pages have all words of a longer search, pages that miss up to
-a third of them follow after.
+but are not needed. If fewer than 300 pages have all words of a longer search, pages that miss up to
+a third of them may come in between, with a lower score. The name of a country is never left out.
 
 Where a word stands decides how much it counts (BM25, times these factors):
 
@@ -61,6 +61,13 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The official site of the thing with this name, as its Wikipedia article says | 2.2 |
 | The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
+| The share of the search that is in the title and the address, where rare words count more | 1 to 1.5 |
+| Misses a word of the search | 0.6 |
+| The search asks how to do something, and the page says "how to" | 1.25 |
+| The search asks how to do something, and the page is an encyclopedia article | 0.6 |
+| The search is about a public service, such as a passport, and the site is a government's | 1.25 |
+| The same, but the search names a country and the office is one of another country | 0.25 |
+| The same, but neither the site nor the title is about that country | 0.6 |
 | In another language than the one you chose | 0.4 |
 
 ## 4. Variety
@@ -89,3 +96,10 @@ article. Nothing is written or changed by a machine.
 
 Who you are, where you are, what you searched for before, what other people click on, and whether a
 site shows ads of a certain company.
+
+## Forms of words and countries
+
+In titles, headings, addresses and link texts, other forms of a word count too, at 0.7 of the word itself:
+`grow` finds "growing", `renewal` finds "renew", and `tyre` finds "tire". The name of a country also
+matches the sites of that country, so `passport india` finds `passportindia.gov.in`. The rules and the word
+lists are in `crates/index/src/meaning.rs`.

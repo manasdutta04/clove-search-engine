@@ -45,6 +45,24 @@ weights! {
     named: 15.0,
     exact_title: 1.6,
     words_in_title: 1.2,
+    /// For the share of the search that the title and the address have.
+    title_share: 0.5,
+    /// For another form of a word, compared to the word itself.
+    form: 0.7,
+    /// For a site of the country that is in the search.
+    country: 4.0,
+    /// For pages that miss a word of the search.
+    missing: 0.6,
+    /// For pages with instructions, if the search asks how to do something.
+    how_to: 1.25,
+    /// For articles of an encyclopedia, if the search asks how to do something.
+    how_to_article: 0.6,
+    /// For the sites of governments, if the search is about a public service.
+    service: 1.25,
+    /// For the offices of another country than the search names.
+    foreign: 0.25,
+    /// For other pages that do not name the country, if the search is about a public service.
+    elsewhere: 0.6,
     called: 0.8,
     also: 1.1,
     /// For the site that an article with the name names as the official one.

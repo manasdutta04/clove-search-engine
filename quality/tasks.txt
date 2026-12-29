@@ -1,0 +1,36 @@
+# How people ask how to do something, and for official services. Used to tune the ranking.
+#
+how to boil eggs => archanaskitchen.com/recipe/boiled-eggs-recipe simplyrecipes.com seriouseats.com
+how to keep leeks fresh => marthastewart.com/how-to-store-leeks
+how to make crepes => sallysbakingaddiction.com/make-crepes kingarthurbaking.com allrecipes.com bbcgoodfood.com
+remove a trojan virus => bleepingcomputer.com/tutorials/how-to-remove-a-trojan support.microsoft.com
+how to toast pecans => simplyrecipes.com/how-to-toast-pecans
+make my cat drink more water => icatcare.org/articles/how-to-encourage-your-cat
+how to grow cilantro => marthastewart.com/how-to-grow-cilantro almanac.com gardeningknowhow.com
+organize closet => wikihow.com/Organize-Your-Closet thespruce.com marthastewart.com realsimple.com bhg.com
+how to write an essay => kids.nationalgeographic.com/homework-help owl.purdue.edu grammarly.com wikihow.com
+how to store eggs => marthastewart.com/how-to-store-eggs
+whitewash a brick wall => bobvila.com/articles/how-to-whitewash-brick
+removing grass for a garden bed => almanac.com/how-remove-grass
+excel create table => makeuseof.com/create-table-in-excel support.microsoft.com
+how to become a c++ developer => coursera.org/articles/c-plus-plus-developer
+freezing cake => sallysbakingaddiction.com/how-to-freeze-cakes
+plan a trip to kashmir => thrillophilia.com/how-to-plan-a-kashmir-trip holidify.com
+how to bake bread => kingarthurbaking.com/learn/bread
+growing tomatoes => almanac.com gardeningknowhow.com rhs.org.uk gardenersworld.com
+how to write a cv => resumegenius.com/blog/cv-help/how-to-write-a-cv
+unclog drain => thespruce.com/how-to-use-a-plunger bobvila.com familyhandyman.com
+apply for national insurance number => gov.uk/apply-national-insurance-number
+file itr online india => incometax.gov.in cleartax.in
+passport renewal uk => gov.uk/apply-renew-passport gov.uk/renew-adult-passport
+renew us passport => usa.gov/passport travel.state.gov dhs.gov/apply-for-a-us-passport usa.gov/renew
+lost passport uk => gov.uk/report-a-lost gov.uk/get-a-passport-urgently
+income tax return india => incometax.gov.in cleartax.in
+aadhaar card download => uidai.gov.in
+uk visa application => gov.uk/apply-to-come-to-the-uk gov.uk/check-uk-visa gov.uk/browse/visas gov.uk/standard-visitor
+dispute credit card charge => consumerfinance.gov/ask-cfpb/how-do-i-dispute
+driving licence renewal uk => gov.uk/renew-driving-licence
+replace lost id card usa => usa.gov/replace-vital-documents usa.gov/lost usa.gov/state-id
+file taxes usa => irs.gov usa.gov
+new state pension uk => gov.uk/new-state-pension
+how to use a plunger => thespruce.com/how-to-use-a-plunger
