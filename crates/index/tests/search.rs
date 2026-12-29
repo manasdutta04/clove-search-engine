@@ -418,3 +418,31 @@ fn the_office_comes_first_even_with_little_text() {
     let found = searcher.search(&Query::parse("passport renewal india"), &Wishes::default()).unwrap();
     assert_eq!(found.hits[0].url, office);
 }
+
+#[test]
+fn the_office_that_issues_a_document_is_found_by_one_word() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let portal = "https://voters.eci.gov.in/";
+    let mut form = page(portal, "Citizen Service Portal", "", &[]);
+    form.body = String::new();
+    store.add(&form).unwrap();
+    for n in 0..3 {
+        store
+            .add(&page(
+                &format!("https://money{n}.example.net/voter-id-card"),
+                &format!("Voter ID card: how to apply {n}"),
+                "Apply for a voter id card online.",
+                &[(portal, "voter portal")],
+            ))
+            .unwrap();
+    }
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |q: &str| searcher.search(&Query::parse(q), &Wishes::default()).unwrap().hits;
+    assert_eq!(find("voter id card apply")[0].url, portal);
+    // Another country is another office, and a wish for one site is kept.
+    assert_ne!(find("voter id card apply uk").first().map(|h| h.url.as_str()), Some(portal));
+    assert!(find("voter id card site:money1.example.net").iter().all(|h| h.url.contains("money1")));
+}

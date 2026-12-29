@@ -1,0 +1,16 @@
+# More searches for documents that one public office issues. Never used to tune the ranking.
+#
+download e aadhaar => uidai.gov.in
+change mobile number in aadhar => uidai.gov.in
+aadhaar seva kendra appointment => uidai.gov.in
+is my aadhaar safe => uidai.gov.in
+new voter card online => eci.gov.in voters.eci.gov.in
+voter helpline app => eci.gov.in voters.eci.gov.in
+pan card correction => utiitsl.com pan.utiitsl.com incometax.gov.in proteantech.in
+lost pan card reprint => utiitsl.com pan.utiitsl.com incometax.gov.in proteantech.in
+verify pan number => incometax.gov.in
+pan card for minor => proteantech.in utiitsl.com pan.utiitsl.com incometax.gov.in
+check uan balance => epfindia.gov.in
+cast iron pan => thespruceeats.com seriouseats.com wikipedia.org lodgecastiron.com tasteofhome.com southernliving.com
+peter pan => wikipedia.org
+voter registration => vote.gov usa.gov gov.uk eac.gov

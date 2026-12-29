@@ -1,7 +1,9 @@
 # How results are put in order
 
 The same rules hold for every site. There is no list of good or bad sites, and nobody can pay for a
-place. The numbers here are the ones in the code: if they differ, that is a bug.
+place. The only sites that are named are public ones: the government sites of a few countries, and the offices
+that issue a document, such as `uidai.gov.in` for Aadhaar. Both lists are in
+[meaning.rs](../crates/index/src/meaning.rs). The numbers here are the ones in the code: if they differ, that is a bug.
 
 ## 1. Which pages fit
 
@@ -66,10 +68,15 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The search asks how to do something, and the page says "how to" | 1.25 |
 | The search asks how to do something, and the page is an encyclopedia article | 0.6 |
 | The search is about a public service, such as a passport, and a government's site has a page about it in its title or address | 2 |
+| The search names a document, and the page is on the site of the office that issues it. This replaces the factor above | 2 |
 | That page has little text, but other sites link to it | the loss for little text is taken back |
 | The same, but the search names a country and the office is one of another country | 0.25 |
 | The same, but neither the site nor the title is about that country | 0.6 |
 | In another language than the one you chose | 0.4 |
+
+If the search names a document that one office issues, up to 300 pages of that office are looked at too, even if
+they have only one word of the search. So far this is for Aadhaar, PAN, voter cards and provident funds of India.
+"Voter card" is taken as the Indian one, unless the search names another country.
 
 ## 4. Variety
 

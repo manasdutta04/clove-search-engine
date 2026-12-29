@@ -107,6 +107,14 @@ pub struct About {
     pub official: Option<String>,
 }
 
+/// How many words of the search a page needs.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Look {
+    All,
+    Most,
+    Any,
+}
+
 struct Candidate {
     url: Url,
     title: String,
@@ -194,14 +202,15 @@ impl Searcher {
             return Ok(Results::default());
         }
         let words: Vec<String> = query.words.iter().flat_map(|w| tokens::words(w)).collect();
-        let (mut found, total) = self.candidates(query, &words, wishes, false)?;
+        let (mut found, total) = self.candidates(query, &words, wishes, Look::All)?;
         self.order(&mut found, query, &words, wishes);
         // Few pages have every word. One that misses a word may still be a better answer than one that
         // has all of them somewhere.
         let needed = words.iter().filter(|w| !tokens::is_common(w)).count();
+        let offices = meaning::offices(&words);
         // Official sites often say very little, so for a public service this always counts.
-        if needed >= 3 && (found.len() < CANDIDATES || meaning::wants_service(&words)) {
-            let (mut loose, _) = self.candidates(query, &words, wishes, true)?;
+        if needed >= 3 && (found.len() < CANDIDATES || !offices.is_empty() || meaning::wants_service(&words)) {
+            let (mut loose, _) = self.candidates(query, &words, wishes, Look::Most)?;
             let known: HashSet<String> = found.iter().map(|c| c.url.to_string()).collect();
             for c in loose.iter_mut().filter(|c| !known.contains(c.url.as_str())) {
                 c.factor(self.weights.missing, "not all words are on the page");
@@ -212,6 +221,18 @@ impl Searcher {
             loose.extend(found);
             found = loose;
         }
+        // The office that issues a document often says so little that the first look misses it.
+        if !offices.is_empty() && query.sites.is_empty() {
+            let sites = offices.iter().map(|s| s.to_string()).collect();
+            let there = Query { sites, ..query.clone() };
+            let (mut own, _) = self.candidates(&there, &words, wishes, Look::Any)?;
+            self.order(&mut own, query, &words, wishes);
+            found.extend(own);
+        }
+        // The better score counts for a page that was found twice.
+        found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
+        let mut seen = HashSet::new();
+        found.retain(|c| seen.insert(c.url.to_string()));
         let total = total.max(found.len());
         let found = if query.sites.is_empty() { mix(found, self.weights.same_site) } else { found };
 
@@ -316,7 +337,7 @@ impl Searcher {
         Some(Box::new(DisjunctionMaxQuery::with_tie_breaker(parts.collect(), 0.2)))
     }
 
-    fn lookup(&self, query: &Query, words: &[String], wishes: &Wishes, loose: bool) -> BooleanQuery {
+    fn lookup(&self, query: &Query, words: &[String], wishes: &Wishes, look: Look) -> BooleanQuery {
         let (f, w) = (&self.fields, &self.weights);
         let text_fields = [(f.title, 3.0), (f.headings, 1.4), (f.anchors, 2.0), (f.description, 1.0), (f.body, 1.0)];
         let mut all: Vec<(Occur, Box<dyn Lookup>)> = Vec::new();
@@ -327,7 +348,11 @@ impl Searcher {
         for word in words {
             if only_common || !tokens::is_common(word) {
                 needed.push((
-                    if loose && meaning::country(word).is_empty() { Occur::Should } else { Occur::Must },
+                    if look == Look::Any || look == Look::Most && meaning::country(word).is_empty() {
+                        Occur::Should
+                    } else {
+                        Occur::Must
+                    },
                     self.anywhere(word),
                 ));
             } else {
@@ -336,7 +361,9 @@ impl Searcher {
         }
         if !needed.is_empty() {
             let n = needed.len();
-            let group = if loose {
+            let group = if look == Look::Any {
+                BooleanQuery::with_minimum_required_clauses(needed, 1)
+            } else if look == Look::Most {
                 // A country is never left out: the rules of another one would mislead.
                 let free = needed.iter().filter(|(occur, _)| *occur == Occur::Should).count();
                 BooleanQuery::with_minimum_required_clauses(needed, free.saturating_sub((n / 3).max(1)))
@@ -398,10 +425,10 @@ impl Searcher {
         query: &Query,
         words: &[String],
         wishes: &Wishes,
-        loose: bool,
+        look: Look,
     ) -> Result<(Vec<Candidate>, usize)> {
         let searcher = self.reader.searcher();
-        let lookup = self.lookup(query, words, wishes, loose);
+        let lookup = self.lookup(query, words, wishes, look);
         let power = self.weights.standing;
         let top = TopDocs::with_limit(CANDIDATES).tweak_score(move |segment: &SegmentReader| {
             let standing = segment.fast_fields().f64("standing").ok().map(|c| c.first_or_default_col(1.0));
@@ -453,6 +480,7 @@ impl Searcher {
             .collect();
         let asks_how = meaning::wants_instructions(words);
         let service = meaning::wants_service(words);
+        let offices = meaning::offices(words);
         let searcher = self.reader.searcher();
         let pages = searcher.num_docs() as f32 + 1.0;
         // A country counts by the site too, so its name need not be in the title.
@@ -476,7 +504,9 @@ impl Searcher {
             let whole_title: HashSet<String> = title_words.into_iter().collect();
             let mut short_places = whole_title.clone();
             short_places.extend(meaning::address_words(c.url.path()));
-            if service && let Some(host) = c.url.host_str().filter(|h| meaning::is_government(h)) {
+            let host = c.url.host_str().unwrap_or("");
+            let issues = offices.iter().any(|o| host == *o || host.strip_suffix(o).is_some_and(|h| h.ends_with('.')));
+            if (service && meaning::is_government(host)) || issues {
                 // `passportindia.gov.in` is about passports.
                 let named = |w: &&(String, Vec<String>, f32)| w.0.len() >= 4 && host.contains(&w.0);
                 short_places.extend(topic.iter().filter(named).map(|w| w.0.clone()));
@@ -492,7 +522,10 @@ impl Searcher {
             {
                 c.factor(w.how_to_article, "an article about the thing, not about how to do it");
             }
-            if service && meaning::is_foreign(words, c.url.host_str().unwrap_or("")) {
+            if issues && meaning::share(&topic, &short_places) > 0.0 {
+                c.factor(w.office, "the office that issues this");
+                c.fine_with_little_text();
+            } else if service && meaning::is_foreign(words, c.url.host_str().unwrap_or("")) {
                 c.factor(w.foreign, "an office of another country");
             } else if service && meaning::is_elsewhere(words, c.url.host_str().unwrap_or(""), &short_places) {
                 c.factor(w.elsewhere, "its title does not name the country");
@@ -501,10 +534,7 @@ impl Searcher {
                 && meaning::is_government(c.url.host_str().unwrap_or(""))
             {
                 c.factor(w.service, "a public office, for a public service");
-                // The start page of an office is often a form with hardly any text.
-                if c.facts.votes > 0 && c.facts.faults.len() == 1 && c.facts.faults[0] == crate::quality::LITTLE_TEXT {
-                    c.factor(1.0 / c.facts.quality, "little text is fine for an office that others link to");
-                }
+                c.fine_with_little_text();
             }
             if !wanted.is_empty() && title == wanted {
                 c.factor(w.exact_title, "its title is exactly the search");
@@ -606,6 +636,13 @@ impl Candidate {
     fn factor(&mut self, by: f32, why: &str) {
         self.score *= by;
         self.reasons.push((why.to_string(), by));
+    }
+
+    /// The start page of an office is often a form with hardly any text.
+    fn fine_with_little_text(&mut self) {
+        if self.facts.votes > 0 && self.facts.faults.len() == 1 && self.facts.faults[0] == crate::quality::LITTLE_TEXT {
+            self.factor(1.0 / self.facts.quality, "little text is fine for an office that others link to");
+        }
     }
 
     fn show(self, text: &str, wanted: &HashSet<String>) -> Hit {

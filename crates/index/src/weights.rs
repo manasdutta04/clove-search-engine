@@ -59,6 +59,8 @@ weights! {
     how_to_article: 0.6,
     /// For the sites of governments, if the search is about a public service.
     service: 2.0,
+    /// For the office that issues the document in the search.
+    office: 2.0,
     /// For the offices of another country than the search names.
     foreign: 0.25,
     /// For other pages that do not name the country, if the search is about a public service.

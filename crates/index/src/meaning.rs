@@ -18,6 +18,7 @@ const PAIRS: &[(&str, &str)] = &[
     ("aluminium", "aluminum"),
     ("mould", "mold"),
     ("cv", "resume"),
+    ("aadhaar", "aadhar"),
 ];
 
 /// They look like forms of verbs, but are words of their own.
@@ -115,6 +116,32 @@ pub fn country(word: &str) -> &'static [&'static str] {
         "singapore" => &["gov.sg", "com.sg", "edu.sg"],
         _ => &[],
     }
+}
+
+/// The sites of the public offices that issue the document in the search. Many pages explain such a
+/// document, but only these can give it. Only offices belong here, and only for what they issue.
+pub fn offices(words: &[String]) -> Vec<&'static str> {
+    let any = |list: &[&str]| words.iter().any(|w| list.contains(&w.as_str()));
+    let india = any(&["india", "indian"]);
+    // The same word can mean the document of another country.
+    if !india && words.iter().any(|w| !country(w).is_empty()) {
+        return Vec::new();
+    }
+    let aadhaar = any(&["aadhaar", "aadhar", "uidai"]);
+    let mut out = Vec::new();
+    // Not for pots, or for Peter Pan.
+    if any(&["pan"]) && (aadhaar || india || any(&["card", "number", "nsdl", "instant"])) {
+        out.extend(["incometax.gov.in", "utiitsl.com", "proteantech.in"]);
+    } else if aadhaar {
+        out.push("uidai.gov.in");
+    }
+    if any(&["voter"]) && (india || any(&["card", "epic"])) {
+        out.push("eci.gov.in");
+    }
+    if any(&["epf", "epfo", "uan"]) || any(&["pf"]) && any(&["withdrawal", "balance", "claim", "account", "passbook"]) {
+        out.push("epfindia.gov.in");
+    }
+    out
 }
 
 /// `how to boil eggs`, `how do I boil eggs`.
@@ -272,6 +299,18 @@ mod tests {
         assert!(is_elsewhere(&words, "en.wikipedia.org", &title("Chinese passport")));
         assert!(!is_elsewhere(&words, "en.wikipedia.org", &title("Indian passport")));
         assert!(!is_elsewhere(&words, "www.passportindia.gov.in", &title("Home")));
+    }
+
+    #[test]
+    fn offices_of_documents() {
+        let first = |s: &str| offices(&tokens::words(s)).first().copied();
+        assert_eq!(first("aadhar card download"), Some("uidai.gov.in"));
+        assert_eq!(first("link PAN with Aadhaar"), Some("incometax.gov.in"));
+        assert_eq!(first("voter id card"), Some("eci.gov.in"));
+        assert_eq!(first("pf balance"), Some("epfindia.gov.in"));
+        for other in ["frying pan", "peter pan", "voter id", "us voter card", "uk voter card", "pf", "id card"] {
+            assert_eq!(first(other), None, "{other}");
+        }
     }
 
     #[test]
