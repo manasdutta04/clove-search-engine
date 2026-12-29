@@ -55,7 +55,9 @@ pub fn add(from: &Path, folder: &Path) -> Result<()> {
     let from = from.join(photos::NAME);
     if from.exists() {
         let place = folder.join(std::fs::read_to_string(folder.join("current"))?.trim());
-        let all = photos::read(&from)?.filter_map(|(url, photo)| Some((url, photo?)));
+        let all = photos::read(&from)?
+            .filter_map(|(url, photo)| Some((url, photo?)))
+            .filter(|(url, photo)| photos::is_calm(url, photo));
         let count = clove_index::photos::write(all, &place)?;
         tracing::info!("{count} articles have a picture");
     }

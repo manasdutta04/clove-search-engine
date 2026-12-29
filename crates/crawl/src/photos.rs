@@ -88,70 +88,132 @@ fn tidy(author: &str) -> String {
     name.trim().trim_end_matches("~commonswiki").to_string()
 }
 
+const NOT: &[&str] = &[
+    "sex",
+    "sexual",
+    "sexually",
+    "sexuality",
+    "erotic",
+    "erotica",
+    "porn",
+    "pornographic",
+    "pornography",
+    "nude",
+    "nudity",
+    "naked",
+    "topless",
+    "penis",
+    "vulva",
+    "vagina",
+    "clitoris",
+    "scrotum",
+    "testicle",
+    "genital",
+    "genitals",
+    "genitalia",
+    "breast",
+    "breasts",
+    "nipple",
+    "buttocks",
+    "anus",
+    "anal",
+    "masturbation",
+    "orgasm",
+    "ejaculation",
+    "erection",
+    "foreskin",
+    "circumcision",
+    "fetish",
+    "bdsm",
+    "bondage",
+    "striptease",
+    "prostitution",
+    "brothel",
+    "corpse",
+    "cadaver",
+    "autopsy",
+    "decapitation",
+    "beheading",
+    "mutilation",
+    "lynching",
+    "torture",
+    "gangrene",
+    "necrosis",
+    "dismemberment",
+    "self-harm",
+    "castration",
+    "miscarriage",
+    "abortion",
+    "hentai",
+];
+
+/// Only in the name of an article or a picture. In a text they are too common.
+const NOT_IN_A_NAME: &[&str] = &[
+    "bodies",
+    "concentration",
+    "corpses",
+    "crimes",
+    "executed",
+    "execution",
+    "executioner",
+    "executions",
+    "extermination",
+    "garrote",
+    "genocide",
+    "gibbeting",
+    "gunshot",
+    "hanged",
+    "holocaust",
+    "hostages",
+    "injury",
+    "killed",
+    "killing",
+    "killings",
+    "leprosy",
+    "massacre",
+    "massacres",
+    "nudes",
+    "pus",
+    "skulls",
+    "smallpox",
+    "suicide",
+    "ulcer",
+    "victims",
+    "wound",
+    "wounded",
+];
+
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_alphanumeric() && c != '-')
+}
+
 /// The box with the picture comes up unasked, also for children. So articles about sex and gore get
 /// none. This leaves out some harmless ones too.
 pub fn suits_everybody(page: &Page) -> bool {
-    const NOT: &[&str] = &[
-        "sex",
-        "sexual",
-        "sexually",
-        "sexuality",
-        "erotic",
-        "erotica",
-        "porn",
-        "pornographic",
-        "pornography",
-        "nude",
-        "nudity",
-        "naked",
-        "topless",
-        "penis",
-        "vulva",
-        "vagina",
-        "clitoris",
-        "scrotum",
-        "testicle",
-        "genital",
-        "genitals",
-        "genitalia",
-        "breast",
-        "breasts",
-        "nipple",
-        "buttocks",
-        "anus",
-        "anal",
-        "masturbation",
-        "orgasm",
-        "ejaculation",
-        "erection",
-        "foreskin",
-        "circumcision",
-        "fetish",
-        "bdsm",
-        "bondage",
-        "striptease",
-        "prostitution",
-        "brothel",
-        "corpse",
-        "cadaver",
-        "autopsy",
-        "decapitation",
-        "beheading",
-        "mutilation",
-        "lynching",
-        "torture",
-        "gangrene",
-        "necrosis",
-        "dismemberment",
-        "self-harm",
-        "castration",
-        "miscarriage",
-        "abortion",
-        "hentai",
-    ];
     let first = page.body.lines().next().unwrap_or("");
     let text = format!("{} {} {first}", page.title, page.description).to_lowercase();
-    !text.split(|c: char| !c.is_alphanumeric() && c != '-').any(|w| NOT.contains(&w))
+    !words(&text).any(|w| NOT.contains(&w))
+}
+
+/// The article can be harmless and its picture not, so the names of both are looked at too.
+pub fn is_calm(article: &str, photo: &Photo) -> bool {
+    let name = |address: &str| {
+        let last = address.rsplit('/').next().unwrap_or("");
+        without_escapes(last).to_lowercase()
+    };
+    let names = format!("{} {}", name(article), name(&photo.page));
+    !words(&names).any(|w| NOT.contains(&w) || NOT_IN_A_NAME.contains(&w))
+}
+
+/// Good enough to find words: every escaped byte ends one.
+fn without_escapes(text: &str) -> String {
+    let mut parts = text.split('%');
+    let mut out = parts.next().unwrap_or("").to_string();
+    for part in parts {
+        out.push(' ');
+        out.push_str(part.get(2..).unwrap_or(""));
+    }
+    out
 }
 
 /// Asks for the articles that are not in the folder yet. Returns how many pictures were found.
@@ -510,6 +572,18 @@ mod tests {
             "Ann B"
         );
         assert_eq!(tidy("Ann, no relation"), "Ann, no relation");
+    }
+
+    #[test]
+    fn some_pictures_are_not_shown() {
+        let calm = |article: &str, file: &str| {
+            let page = format!("https://commons.wikimedia.org/wiki/File:{file}");
+            is_calm(&format!("https://en.wikipedia.org/wiki/{article}"), &Photo { page, ..Photo::default() })
+        };
+        assert!(calm("Essex", "Essex_County_Hall.jpg") && calm("Endemism", "Orange-breasted_Sunbird.jpg"));
+        assert!(!calm("Summary_justice", "Saigon_Execution.jpg"));
+        assert!(!calm("Kidney", "Kidney_%E2%80%93_cortical%2Cnecrosis.jpg"));
+        assert!(!calm("Nanjing_Massacre", "A.jpg"));
     }
 
     #[test]
