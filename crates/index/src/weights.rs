@@ -69,6 +69,8 @@ weights! {
     also: 1.1,
     /// For the site that an article with the name names as the official one.
     official: 2.2,
+    /// For a translated page of a site that also has one in English that fits.
+    translation: 0.4,
     front_page: 1.8,
     front_page_trust: 1.5,
     /// How strongly the standing of a page counts: 0 not at all, 1 fully.

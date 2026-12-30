@@ -490,6 +490,13 @@ impl Searcher {
             })
             .filter_map(|c| Some(address::same_page_key(&address::clean(c.facts.official.as_ref()?)?)))
             .collect();
+        // Many sites have the same page in dozens of languages.
+        let any_language = query.lang.is_none() && joined.is_ascii();
+        let english: HashSet<String> = found
+            .iter()
+            .filter(|c| any_language && c.lang == "en")
+            .map(|c| address::site(c.url.host_str().unwrap_or("")).to_string())
+            .collect();
         let asks_how = meaning::wants_instructions(words);
         let service = meaning::wants_service(words);
         let offices = meaning::offices(words);
@@ -571,6 +578,9 @@ impl Searcher {
                     c.factor(1.0 + 0.2 * c.facts.authority, "on the site with this name");
                 }
             }
+            if english.contains(address::site(c.url.host_str().unwrap_or(""))) && is_translation(&c.url, &c.lang) {
+                c.factor(w.translation, "a translation, and the site has pages in English that fit");
+            }
         }
         found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
     }
@@ -607,6 +617,26 @@ fn is_name_of(url: &Url, joined: &str) -> bool {
     let host = url.host_str().unwrap_or("");
     let site = address::site(host);
     crate::build::site_name(host) == joined || site.replace('.', "") == joined
+}
+
+/// `/de/donate`, `/zh_CN/` or `de.example.org`, on a page that is not in English. Which language it is
+/// does not matter: Malay is easily taken for Indonesian.
+fn is_translation(url: &Url, lang: &str) -> bool {
+    let is_code = |part: &str| {
+        let code = part.split(['-', '_']).next().unwrap_or("");
+        code.len() == 2 && code.bytes().all(|b| b.is_ascii_alphabetic()) && matches!(part.len(), 2 | 5 | 7)
+    };
+    let host = url.host_str().unwrap_or("");
+    !matches!(lang, "" | "en")
+        && (url.path().split('/').any(is_code) || host.split_once('.').is_some_and(|(first, _)| is_code(first)))
+}
+
+#[test]
+fn addresses_of_translations() {
+    let is = |url: &str, lang: &str| is_translation(&Url::parse(url).unwrap(), lang);
+    assert!(is("https://a.org/de/", "de") && is("https://a.org/ms/donate", "id") && is("https://a.org/zh_CN/x", "zh"));
+    assert!(is("https://de.a.org/", "de") && is("https://a.org/intl/zh-Hans/", "zh"));
+    assert!(!is("https://a.org/de/", "en") && !is("https://a.org/ca/", "") && !is("https://a.org/ueber-uns", "de"));
 }
 
 /// Puts different sites near the top and leaves out near copies. The third page of one site has

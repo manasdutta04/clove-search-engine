@@ -72,6 +72,7 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | That page has little text, but other sites link to it | the loss for little text is taken back |
 | The same, but the search names a country and the office is one of another country | 0.25 |
 | The same, but neither the site nor the title is about that country | 0.6 |
+| A translation, such as `/de/` or `de.example.org`, if the site also has an English page that fits. Not if the search has letters other than A to Z | 0.4 |
 
 If the search names a document that one office issues, up to 300 pages of that office are looked at too, even if
 they have only one word of the search. Its front page, and pages with "home" in the title, always count as pages about the document. So far this is for Aadhaar, PAN, voter cards and provident funds of India.

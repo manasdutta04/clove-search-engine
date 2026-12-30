@@ -358,6 +358,39 @@ fn only_the_chosen_language() {
 }
 
 #[test]
+fn translations_come_after_the_page_in_english() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let tr = |url: &str, title: &str, lang: &str| Page { lang: lang.into(), ..page(url, title, "Signal app", &[]) };
+    store.add(&tr("https://signal.example/de/", "Signal", "de")).unwrap();
+    store.add(&tr("https://signal.example/help", "Help for people who use Signal", "en")).unwrap();
+    store.add(&tr("https://signalwerk.example/de/", "Signal werk", "de")).unwrap();
+    store.add(&tr("https://unmarked.example/signal", "Signal app", "")).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |search: &str, lang: Option<&str>| {
+        searcher
+            .search(&Query::parse(search), &Wishes { lang: lang.map(String::from), ..Wishes::default() })
+            .unwrap()
+            .hits
+    };
+    let why = |url: &str, search: &str| {
+        let hits = find(search, None);
+        let hit = hits.iter().find(|h| h.url == url).unwrap();
+        hit.reasons.iter().any(|r| r.0.starts_with("a translation"))
+    };
+    assert!(why("https://signal.example/de/", "signal"));
+    // The site has nothing in English, or that language is what was asked for.
+    assert!(!why("https://signalwerk.example/de/", "signal"));
+    assert!(!why("https://signal.example/de/", "signal lang:de"));
+    // Pages without a known language stay.
+    let english: Vec<String> = find("signal", Some("en")).into_iter().map(|h| h.url).collect();
+    assert_eq!(english.len(), 2);
+    assert!(english.iter().any(|u| u.contains("unmarked")));
+}
+
+#[test]
 fn spelling_and_suggestions() {
     assert_eq!(find("pyhton tutorial", &Wishes::default()).spelling.as_deref(), Some("python tutorial"));
     assert_eq!(find("\"pyhton\"", &Wishes::default()).spelling, None);
