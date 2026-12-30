@@ -28,6 +28,8 @@ const GROUPS: &[&[Unit]] = &[
         ("ounces", &["oz", "ounce"], 0.028_349_523_125),
         ("pounds", &["lb", "lbs", "pound"], 0.453_592_37),
         ("stone", &["st"], 6.350_293_18),
+        ("tola", &[], 0.011_663_803_8),
+        ("quintals", &["quintal"], 100.0),
     ],
     // Volume, in litres
     &[
@@ -76,8 +78,18 @@ const GROUPS: &[&[Unit]] = &[
         ("m²", &["m2", "sqm", "square meter", "square metre"], 1.0),
         ("km²", &["km2", "square kilometer", "square kilometre"], 1e6),
         ("sq ft", &["ft2", "sqft", "square foot", "square feet"], 0.092_903_04),
+        ("sq yards", &["gaj", "sq yd", "sqyd", "square yard"], 0.836_127_36),
         ("acres", &["acre"], 4_046.856_422_4),
         ("hectares", &["ha", "hectare"], 10_000.0),
+    ],
+    // Large numbers
+    &[
+        ("thousand", &[], 1e3),
+        ("lakh", &["lac"], 1e5),
+        ("million", &[], 1e6),
+        ("crore", &[], 1e7),
+        ("billion", &[], 1e9),
+        ("trillion", &[], 1e12),
     ],
 ];
 
@@ -86,7 +98,7 @@ fn find(name: &str) -> Option<(usize, &'static str, f64)> {
     let single = name.strip_suffix('s').filter(|n| n.len() > 2).unwrap_or(&name);
     for (group, units) in GROUPS.iter().enumerate() {
         for (label, others, size) in *units {
-            let label_matches = label.to_lowercase() == name;
+            let label_matches = label.to_lowercase() == name || *label == single;
             if label_matches || others.iter().any(|o| *o == name || *o == single) {
                 return Some((group, label, *size));
             }
@@ -156,6 +168,10 @@ mod tests {
             ("90 minutes in hours", "1.5 hours"),
             ("-40 celsius to fahrenheit", "-40 °F"),
             ("1,500 meters to km", "1.5 km"),
+            ("10 tola in grams", "116.638038 g"),
+            ("200 gaj in sq ft", "1,800 sq ft"),
+            ("1 million in lakhs", "10 lakh"),
+            ("7.5 crore in million", "75 million"),
         ] {
             assert_eq!(convert(text).map(|c| c.1).unwrap_or_default(), want, "{text}");
         }

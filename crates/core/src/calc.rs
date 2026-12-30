@@ -155,25 +155,68 @@ impl Parser<'_> {
         self.space();
         let end = self.rest.find(|c: char| !c.is_ascii_digit() && c != '.' && c != ',').unwrap_or(self.rest.len());
         let (text, rest) = self.rest.split_at(end);
-        // A comma only separates thousands: 1,000 but not 1,5.
-        let mut groups = text.split('.').next()?.split(',');
-        let first = groups.next()?;
-        let mut grouped = false;
-        for g in groups {
-            grouped = true;
-            if g.len() != 3 {
+        // A comma only separates thousands, as in 1,000,000 or 10,00,000, but not 1,5.
+        let groups: Vec<usize> = text.split('.').next()?.split(',').map(str::len).collect();
+        if let [first, middle @ .., last] = groups.as_slice() {
+            let usual = (1..=3).contains(first) && middle.iter().all(|g| *g == 3);
+            let indian = (1..=2).contains(first) && middle.iter().all(|g| *g == 2);
+            if *last != 3 || !(usual || indian) {
                 return None;
             }
-        }
-        if grouped && (first.is_empty() || first.len() > 3) {
-            return None;
         }
         if text.split_once('.').is_some_and(|(_, d)| d.contains(',')) {
             return None;
         }
         self.rest = rest;
-        text.replace(',', "").parse().ok()
+        let value: f64 = text.replace(',', "").parse().ok()?;
+        // `5 lakh`, but not `5 millionaires`.
+        self.space();
+        let end = self.rest.find(|c: char| !c.is_alphabetic()).unwrap_or(self.rest.len());
+        let (word, rest) = self.rest.split_at(end);
+        let Some((_, size)) = NUMBERS.iter().find(|(n, _)| word == *n || word.strip_suffix('s') == Some(n)) else {
+            return Some(value);
+        };
+        self.rest = rest;
+        self.operations += 1;
+        Some(value * size)
     }
+}
+
+const NUMBERS: &[(&str, f64)] = &[
+    ("thousand", 1e3),
+    ("lakh", 1e5),
+    ("lac", 1e5),
+    ("million", 1e6),
+    ("crore", 1e7),
+    ("billion", 1e9),
+    ("trillion", 1e12),
+];
+
+/// Whether the text has Indian numbers, such as `2 crore`.
+pub fn is_indian(text: &str) -> bool {
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphabetic())
+        .any(|w| matches!(w, "lakh" | "lakhs" | "lac" | "lacs" | "crore" | "crores"))
+}
+
+/// Like [`show`], with the digits in the Indian groups: `2,03,00,000`.
+pub fn show_indian(value: f64) -> String {
+    let text = show(value);
+    if text.contains('e') {
+        return text;
+    }
+    let (whole, decimals) = text.split_once('.').map_or((text.as_str(), None), |(w, d)| (w, Some(d)));
+    let (sign, whole) = whole.strip_prefix('-').map_or(("", whole), |w| ("-", w));
+    let digits = whole.replace(',', "");
+    let mut out = String::from(sign);
+    for (i, c) in digits.chars().enumerate() {
+        let left = digits.len() - i;
+        if i > 0 && left >= 3 && (left - 3) % 2 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    decimals.map_or(out.clone(), |d| format!("{out}.{d}"))
 }
 
 /// A number as people write it: `1,234.5`, without rounding noise.
@@ -223,9 +266,28 @@ mod tests {
             ("2 × 3 ÷ 4", "1.5"),
             ("2*pi", "6.2831853072"),
             ("3-5", "-2"),
+            ("1 lakh", "100,000"),
+            ("2 crores + 3 lakh", "20,300,000"),
+            ("15% of 2 million", "300,000"),
+            ("10,00,000 / 2", "500,000"),
+            ("1.5 crore / 12", "1,250,000"),
         ] {
             assert_eq!(s(sum).as_deref(), Some(want), "{sum}");
         }
+    }
+
+    #[test]
+    fn indian_groups() {
+        for (value, want) in [
+            (100.0, "100"),
+            (1000.0, "1,000"),
+            (-100_000.0, "-1,00,000"),
+            (12_345_678.5, "1,23,45,678.5"),
+            (1e9, "1,00,00,00,000"),
+        ] {
+            assert_eq!(show_indian(value), want);
+        }
+        assert!(is_indian("2 Crore + 1") && !is_indian("place 2") && !is_indian("2 million"));
     }
 
     #[test]
@@ -244,6 +306,10 @@ mod tests {
             "9/11 attacks",
             "()",
             "sin 3",
+            "5 millionaires",
+            "1 crore club",
+            "10,00 + 1",
+            "100,00,000 + 1",
         ] {
             assert_eq!(s(text), None, "{text}");
         }

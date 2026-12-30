@@ -16,7 +16,9 @@ pub fn answer(search: &str) -> Option<Answer> {
     let make = |kind, question: String, answer: String| Answer { kind, question, answer, colour: None };
     if let Some(value) = calc::calculate(search) {
         let question = search.trim_end_matches(['=', '?', ' ']);
-        return Some(make("Calculator", format!("{question} ="), calc::show(value)));
+        // Whoever writes lakh and crore groups the digits that way too.
+        let show = if calc::is_indian(search) { calc::show_indian } else { calc::show };
+        return Some(make("Calculator", format!("{question} ="), show(value)));
     }
     if let Some((from, to)) = units::convert(search) {
         return Some(make("Units", format!("{from} ="), to));
@@ -78,6 +80,9 @@ mod tests {
         assert_eq!(a("#CB668F"), "rgb(203, 102, 143)");
         assert_eq!(a("#fff"), "rgb(255, 255, 255)");
         assert_eq!(a("3 miles in km"), "4.828032 km");
+        assert_eq!(a("2 crore + 3 lakh"), "2,03,00,000");
+        assert_eq!(a("2 million + 5"), "2,000,005");
+        assert_eq!(a("5 lakh in million"), "0.5 million");
     }
 
     #[test]

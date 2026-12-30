@@ -122,6 +122,7 @@ pub fn shortcuts(s: &Settings) -> Html {
                         ("clove before:2020", "Pages dated earlier"),
                         ("12 * (3 + 4)", "A result, worked out here"),
                         ("10 km in miles", "The same amount in another unit"),
+                        ("5 lakh in million", "The same with large numbers"),
                     ] { tr { td { code { (write) } } td { (find) } } }
                 }
             }
