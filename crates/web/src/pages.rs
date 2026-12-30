@@ -1,8 +1,8 @@
 //! The front page and the pages that explain things.
 
 use crate::{
-    view::{article, field, footer, gear, mark, menu, page, tick},
-    wishes::{LANGUAGES, Settings},
+    view::{article, field, footer, gear, mark, page},
+    wishes::Settings,
 };
 use clove_core::{calc, day, shortcut};
 use clove_index::build::Stats;
@@ -144,12 +144,6 @@ fn segments(all: &[(&str, Settings, bool)]) -> Html {
     }
 }
 
-fn choice(to: &Settings, label: &str, on: bool) -> Html {
-    html! {
-        li.on[on] { a href=(to.link("/settings", &[])) { span { (label) } @if on { (tick()) span.unseen { " (chosen)" } } } }
-    }
-}
-
 pub fn settings(s: &Settings, base: &str) -> Html {
     let address = format!("{base}{}", s.link("/search", &[("q", "SEARCH")]).replace("SEARCH", "%s"));
     let changed = !s.pairs().is_empty();
@@ -159,16 +153,10 @@ pub fn settings(s: &Settings, base: &str) -> Html {
         html! {
             p.lead { "A choice works right away. Nothing is stored: your settings are part of the address." }
             div.settings {
-                (setting("Language that comes first", "Pages in other languages come later.", menu(
-                    LANGUAGES.iter().find(|l| s.lang == Some(l.0)).map_or("Any language", |l| l.1),
-                    "Language", false, "",
-                    html! {
-                        (choice(&Settings { lang: None, ..s.clone() }, "Any language", s.lang.is_none()))
-                        @for (code, name) in LANGUAGES {
-                            (choice(&Settings { lang: Some(code), ..s.clone() }, name, s.lang == Some(code)))
-                        }
-                    },
-                )))
+                (setting("Language", "Most pages in the index are in English.", segments(&[
+                    ("All", Settings { lang: None, ..s.clone() }, s.lang.is_none()),
+                    ("English only", Settings { lang: Some("en"), ..s.clone() }, s.lang.is_some()),
+                ])))
                 (setting("Safe search", "Leaves out pages for adults.", segments(&[
                     ("On", Settings { unsafe_search: false, ..s.clone() }, !s.unsafe_search),
                     ("Off", Settings { unsafe_search: true, ..s.clone() }, s.unsafe_search),

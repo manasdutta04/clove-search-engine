@@ -66,7 +66,7 @@ pub struct Wishes {
     /// The first page is 0.
     pub page: usize,
     pub safe: Safe,
-    /// Pages in this language come first.
+    /// Only pages in this language, and those whose language is not known.
     pub lang: Option<String>,
 }
 
@@ -209,7 +209,7 @@ impl Searcher {
         }
         let words: Vec<String> = query.words.iter().flat_map(|w| tokens::words(w)).collect();
         let (mut found, total) = self.candidates(query, &words, wishes, Look::All)?;
-        self.order(&mut found, query, &words, wishes);
+        self.order(&mut found, query, &words);
         // Few pages have every word. One that misses a word may still be a better answer than one that
         // has all of them somewhere.
         let needed = words.iter().filter(|w| !tokens::is_common(w)).count();
@@ -221,7 +221,7 @@ impl Searcher {
             for c in loose.iter_mut().filter(|c| !known.contains(c.url.as_str())) {
                 c.factor(self.weights.missing, "not all words are on the page");
             }
-            self.order(&mut loose, query, &words, wishes);
+            self.order(&mut loose, query, &words);
             let better: HashSet<String> = loose.iter().map(|c| c.url.to_string()).collect();
             found.retain(|c| !better.contains(c.url.as_str()));
             loose.extend(found);
@@ -232,7 +232,7 @@ impl Searcher {
             let sites = offices.iter().map(|s| s.to_string()).collect();
             let there = Query { sites, ..query.clone() };
             let (mut own, _) = self.candidates(&there, &words, wishes, Look::Any)?;
-            self.order(&mut own, query, &words, wishes);
+            self.order(&mut own, query, &words);
             found.extend(own);
         }
         // The better score counts for a page that was found twice.
@@ -414,6 +414,11 @@ impl Searcher {
         if let Some(lang) = &query.lang {
             all.push((Occur::Must, Box::new(BoostQuery::new(self.word(f.lang, lang), 0.01))));
         }
+        if let Some(lang) = &wishes.lang {
+            // A page whose language nobody knows may be the one that is meant.
+            let fits = Vec::from([lang.as_str(), ""].map(|l| (Occur::Should, self.word(f.lang, l))));
+            all.push((Occur::Must, Box::new(BoostQuery::new(Box::new(BooleanQuery::new(fits)), 0.01))));
+        }
         if query.after.is_some() || query.before.is_some() {
             let day = |d: i64| Term::from_field_i64(f.published, d);
             let from = query.after.map_or(Bound::Unbounded, |d| Bound::Included(day(d)));
@@ -467,7 +472,7 @@ impl Searcher {
         Ok((out, total))
     }
 
-    fn order(&self, found: &mut [Candidate], query: &Query, words: &[String], wishes: &Wishes) {
+    fn order(&self, found: &mut [Candidate], query: &Query, words: &[String]) {
         let w = &self.weights;
         let mut wanted: Vec<String> = words.to_vec();
         wanted.extend(query.phrases.iter().flat_map(|p| tokens::words(p)));
@@ -565,12 +570,6 @@ impl Searcher {
                 } else {
                     c.factor(1.0 + 0.2 * c.facts.authority, "on the site with this name");
                 }
-            }
-            if let Some(lang) = &wishes.lang
-                && !c.lang.is_empty()
-                && c.lang != *lang
-            {
-                c.factor(0.4, "in another language than you chose");
             }
         }
         found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));

@@ -347,9 +347,14 @@ fn a_page_may_miss_one_word_of_many() {
 }
 
 #[test]
-fn the_chosen_language_comes_first() {
-    let found = find("nutmeg", &Wishes { lang: Some("de".into()), ..Wishes::default() });
-    assert_eq!(found.hits[0].lang, "de");
+fn only_the_chosen_language() {
+    let langs = |lang: Option<&str>| {
+        let found = find("nutmeg", &Wishes { lang: lang.map(String::from), ..Wishes::default() });
+        found.hits.into_iter().map(|h| h.lang).collect::<std::collections::HashSet<_>>()
+    };
+    assert_eq!(langs(Some("de")), ["de".to_string()].into());
+    assert_eq!(langs(Some("en")), ["en".to_string()].into());
+    assert_eq!(langs(None).len(), 2);
 }
 
 #[test]

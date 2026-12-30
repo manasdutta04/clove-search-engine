@@ -214,9 +214,6 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .segments a { padding: 6px 16px; border-radius: 16px; color: var(--quiet); font-size: 14.5px; text-decoration: none; }
 .segments a:hover { color: var(--text); }
 .segments a[aria-current] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.setting .menu summary { padding: 7px 10px 7px 16px; background: var(--hover); color: var(--text); font-size: 14.5px; border-radius: 19px; }
-.setting .menu ul { left: auto; right: 0; }
-.setting .menu li { margin: 0; }
 .button { display: inline-block; padding: 10px 22px; border-radius: 22px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .button:hover { filter: brightness(1.08); }
 
@@ -244,7 +241,5 @@ footer a:hover { color: var(--text); text-decoration: underline; }
   .home h1 { font-size: 42px; }
   .setting { flex-direction: column; align-items: stretch; }
   .segments a { flex: 1; text-align: center; padding: 8px 6px; }
-  .setting .menu summary { justify-content: space-between; }
-  .setting .menu ul { left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

@@ -53,12 +53,12 @@ pub fn gear(s: &Settings) -> Html {
 }
 
 /// A list that opens when it is used. It works without scripts.
-pub fn menu(now: &str, what: &str, changed: bool, class: &str, inside: Html) -> Html {
+pub fn menu(now: &str, what: &str, changed: bool, inside: Html) -> Html {
     html! {
         // Those with the same name close each other.
         details.menu.changed[changed] name="filter" {
             summary { span.unseen { (what) ": " } (now) (arrow()) }
-            ul class=(class) { (inside) }
+            ul { (inside) }
         }
     }
 }

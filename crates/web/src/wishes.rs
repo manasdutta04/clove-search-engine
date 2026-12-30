@@ -3,40 +3,6 @@
 use clove_core::shortcut::encode;
 use serde::Deserialize;
 
-/// Languages that can be put first.
-pub const LANGUAGES: &[(&str, &str)] = &[
-    ("ar", "العربية"),
-    ("bn", "বাংলা"),
-    ("cs", "Čeština"),
-    ("da", "Dansk"),
-    ("de", "Deutsch"),
-    ("el", "Ελληνικά"),
-    ("en", "English"),
-    ("es", "Español"),
-    ("fi", "Suomi"),
-    ("fr", "Français"),
-    ("he", "עברית"),
-    ("hi", "हिन्दी"),
-    ("hu", "Magyar"),
-    ("id", "Bahasa Indonesia"),
-    ("it", "Italiano"),
-    ("ja", "日本語"),
-    ("ko", "한국어"),
-    ("nl", "Nederlands"),
-    ("no", "Norsk"),
-    ("pl", "Polski"),
-    ("pt", "Português"),
-    ("ro", "Română"),
-    ("ru", "Русский"),
-    ("sv", "Svenska"),
-    ("ta", "தமிழ்"),
-    ("th", "ไทย"),
-    ("tr", "Türkçe"),
-    ("uk", "Українська"),
-    ("vi", "Tiếng Việt"),
-    ("zh", "中文"),
-];
-
 /// Everything that can be in the address or in a form. Unknown values are ignored, never an error.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
@@ -79,6 +45,7 @@ impl Time {
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Settings {
+    /// Only pages in this language.
     pub lang: Option<&'static str>,
     pub unsafe_search: bool,
     /// `light` or `dark`, or what the system uses.
@@ -96,7 +63,8 @@ impl Asked {
 
     pub fn settings(&self) -> Settings {
         Settings {
-            lang: LANGUAGES.iter().map(|(code, _)| *code).find(|c| *c == self.lang),
+            // The index has too few pages in other languages to offer them as a choice. `lang:de` finds them.
+            lang: (self.lang == "en").then_some("en"),
             unsafe_search: self.safe == "off",
             theme: ["light", "dark"].into_iter().find(|t| *t == self.theme),
             hide: self.hide == "on",
@@ -138,7 +106,7 @@ mod tests {
     fn settings_survive_a_link() {
         let asked = Asked {
             q: "a&b".into(),
-            lang: "de".into(),
+            lang: "en".into(),
             safe: "off".into(),
             theme: "dark".into(),
             hide: "on".into(),
@@ -148,7 +116,7 @@ mod tests {
         let s = asked.settings();
         assert_eq!(
             s.link("/search", &[("q", &asked.q)]),
-            "/search?q=a%26b&lang=de&safe=off&theme=dark&hide=on&time=year"
+            "/search?q=a%26b&lang=en&safe=off&theme=dark&hide=on&time=year"
         );
         assert_eq!(asked.page(), 2);
         assert_eq!(Settings::default().link("/", &[]), "/");

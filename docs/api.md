@@ -7,7 +7,7 @@
 |---|---|
 | `q` | The search, with the same filters as on the site |
 | `p` | The page of the results, from 1 to 30 |
-| `lang` | Pages in this language come first, such as `de` |
+| `lang` | `en` for pages in English only. For another language, write `lang:de` in the search |
 | `safe` | `off` to include adult pages |
 | `time` | `week`, `month` or `year` |
 

@@ -99,13 +99,13 @@ const PAGES: &[&str] = &[
 #[tokio::test]
 async fn filters_are_links_that_keep_the_other_settings() {
     let page = text(get("/search?q=saffron&time=year&theme=dark").await).await;
-    assert!(page.contains(r#"href="/search?q=saffron&amp;lang=de&amp;theme=dark&amp;time=year""#));
+    assert!(page.contains(r#"href="/search?q=saffron&amp;lang=en&amp;theme=dark&amp;time=year""#));
     assert!(page.contains(r#"href="/search?q=saffron&amp;theme=dark&amp;time=week""#));
     // The system draws the lists of these, and not always in colours that can be read.
     assert!(!page.contains("<select"));
     // Hidden searches change filters with forms, so that no address has the words.
     let hidden = text(get("/search?q=saffron&hide=on").await).await;
-    assert!(!hidden.contains(r#"href="/search"#) && hidden.contains(r#"name="lang" value="de""#));
+    assert!(!hidden.contains(r#"href="/search"#) && hidden.contains(r#"name="lang" value="en""#));
 }
 
 #[tokio::test]

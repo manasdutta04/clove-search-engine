@@ -2,7 +2,7 @@
 
 use crate::{
     view,
-    wishes::{Asked, LANGUAGES, Settings, Time},
+    wishes::{Asked, Settings, Time},
 };
 use base64::{Engine, prelude::BASE64_STANDARD};
 use clove_core::{
@@ -86,21 +86,19 @@ fn step(q: &str, s: &Settings, more: &[(&str, &str)], label: Html) -> Html {
 /// does not always follow the colours of the page.
 fn filters(q: &str, s: &Settings) -> Html {
     let time = Time::ALL.iter().find(|t| t.0 == s.time).map_or("Any time", |t| t.2);
-    let language = LANGUAGES.iter().find(|l| s.lang == Some(l.0)).map_or("Any language", |l| l.1);
+    let language = if s.lang.is_some() { "English only" } else { "All languages" };
     html! {
         nav.filters aria-label="Filters" {
-            (view::menu(time, "Time", s.time != Time::Any, "", html! {
+            (view::menu(time, "Time", s.time != Time::Any, html! {
                 @for (value, _, label) in Time::ALL {
                     (choice(q, &Settings { time: value, ..s.clone() }, label, value == s.time))
                 }
             }))
-            (view::menu(language, "Language", s.lang.is_some(), "wide", html! {
-                (choice(q, &Settings { lang: None, ..s.clone() }, "Any language", s.lang.is_none()))
-                @for (code, name) in LANGUAGES {
-                    (choice(q, &Settings { lang: Some(code), ..s.clone() }, name, s.lang == Some(code)))
-                }
+            (view::menu(language, "Language", s.lang.is_some(), html! {
+                (choice(q, &Settings { lang: None, ..s.clone() }, "All languages", s.lang.is_none()))
+                (choice(q, &Settings { lang: Some("en"), ..s.clone() }, "English only", s.lang.is_some()))
             }))
-            (view::menu(if s.unsafe_search { "Safe search off" } else { "Safe search" }, "Safe search", s.unsafe_search, "", html! {
+            (view::menu(if s.unsafe_search { "Safe search off" } else { "Safe search" }, "Safe search", s.unsafe_search, html! {
                 (choice(q, &Settings { unsafe_search: false, ..s.clone() }, "On", !s.unsafe_search))
                 (choice(q, &Settings { unsafe_search: true, ..s.clone() }, "Off", s.unsafe_search))
             }))
