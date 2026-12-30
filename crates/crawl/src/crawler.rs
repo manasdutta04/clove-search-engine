@@ -283,6 +283,11 @@ impl Crawler {
                 if matches!(status, 404 | 410) {
                     self.forget(url);
                 }
+                // The site is there, but not for us. The index can still say where it is.
+                let front = url.path() == "/" && url.query().is_none();
+                if matches!(status, 401 | 403) && front && !self.known.contains(url.as_str()) {
+                    self.keep(&Page { url: url.to_string(), fetched: now(), closed: true, ..Page::default() });
+                }
                 (true, rest)
             }
             Err(e) => {

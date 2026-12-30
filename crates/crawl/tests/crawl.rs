@@ -19,6 +19,11 @@ use url::Url;
 type Visits = Arc<Mutex<Vec<(String, Instant)>>>;
 
 async fn serve() -> (String, Visits) {
+    serve_with("").await
+}
+
+/// `front` is the status of the front page, if it should not work.
+async fn serve_with(front: &'static str) -> (String, Visits) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let visits = Visits::default();
@@ -38,6 +43,7 @@ async fn serve() -> (String, Visits) {
                     format!("<title>Page {path}</title><body><p>Some words about cloves and spice.</p>{inside}")
                 };
                 let (status, extra, body) = match path.as_str() {
+                    "/" if !front.is_empty() => (front, "", String::new()),
                     "/robots.txt" => ("200 OK", "", "User-agent: *\nDisallow: /secret".to_string()),
                     "/" => (
                         "200 OK",
@@ -183,4 +189,20 @@ async fn never_visits_private_machines() {
     crawler.seed([Url::parse(&base).unwrap(), Url::parse(&format!("http://localhost:{port}/")).unwrap()]);
     crawler.run().await.unwrap();
     assert!(visits.lock().unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn notes_a_front_page_that_is_refused_but_not_one_that_fails() {
+    for (status, noted) in [("403 Forbidden", 1), ("404 Not Found", 0), ("500 Broken", 0)] {
+        let (base, _) = serve_with(status).await;
+        let dir = tempfile::tempdir().unwrap();
+        let time = Duration::from_secs(2);
+        let crawler = Crawler::open(Options { time, ..options(dir.path()) }).unwrap();
+        crawler.seed([Url::parse(&base).unwrap()]);
+        crawler.run().await.unwrap();
+        let files = store::segments(&dir.path().join("pages")).unwrap();
+        let pages: Vec<Page> = files.iter().flat_map(|f| store::read(f).unwrap()).collect();
+        assert_eq!(pages.len(), noted, "{status}");
+        assert!(pages.iter().all(|p| p.closed && p.title.is_empty() && p.body.is_empty()));
+    }
 }

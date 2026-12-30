@@ -62,6 +62,9 @@ clove-search crawl --folder data/sites --sites-of data/wikipedia --pages-per-hos
 `seeds/howto.txt` has instructions and Indian public services. Give those more pages of each host, and add
 `--only-seeds` to stay on them. With `--known data/other`, pages of another crawl are not visited again.
 
+A front page that the server refuses (401 or 403) is noted with its address only. See
+[ranking.md](ranking.md) for what the index does with it.
+
 ## Icons of sites
 
 `clove-search icons` asks the sites of a crawl for their icons, and puts them into the index. It obeys

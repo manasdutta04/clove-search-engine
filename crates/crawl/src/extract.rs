@@ -235,6 +235,7 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
             links,
             signals,
             gone: false,
+            closed: false,
             names: Vec::new(),
             mentions: 0,
         },

@@ -30,6 +30,9 @@ pub struct Page {
     /// The page was here before and is not any more, or asks not to be found any more.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub gone: bool,
+    /// The server refused to show us this front page, so nothing but its address is known.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 fn is_zero(n: &u32) -> bool {
