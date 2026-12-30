@@ -75,8 +75,15 @@ pub fn usable(text: &str) -> Option<String> {
         && plain
         && text.chars().any(char::is_alphabetic)
         && !text.contains("www.")
+        && !ends_with_number_of_item(&text)
         && !EMPTY.contains(&text.as_str());
     good.then_some(text)
+}
+
+/// `python q28865`: the number of an entry in Wikidata, which links to the pages about it.
+fn ends_with_number_of_item(text: &str) -> bool {
+    let number = text.rsplit_once(' ').and_then(|(_, last)| last.strip_prefix('q'));
+    number.is_some_and(|n| n.len() >= 3 && n.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// The part of a title that names the page: `Clove - Wikipedia` gives `Clove`.
@@ -120,9 +127,12 @@ mod tests {
     #[test]
     fn only_useful_texts() {
         assert_eq!(usable(" Clove tree. ").as_deref(), Some("clove tree"));
-        for bad in ["Click here", "https://a.com/x", "", "12", "one two three four five six seven", "a"] {
+        for bad in
+            ["Click here", "https://a.com/x", "", "12", "one two three four five six seven", "a", "Python Q28865"]
+        {
             assert_eq!(usable(bad), None, "{bad}");
         }
+        assert!(usable("Audi Q7").is_some() && usable("q1234").is_some());
         assert_eq!(title_name("Clove - Wikipedia"), "Clove");
         assert_eq!(title_name("Rust | std - Docs"), "Rust");
         assert_eq!(title_site("Rust | std - Docs"), Some("Docs"));
