@@ -139,7 +139,12 @@ pub fn offices(words: &[String]) -> Vec<&'static str> {
     if any(&["voter"]) && (india || any(&["card", "epic"])) {
         out.push("eci.gov.in");
     }
-    if any(&["epf", "epfo", "uan"]) || any(&["pf"]) && any(&["withdrawal", "balance", "claim", "account", "passbook"]) {
+    // Not for ZANU PF, or for any other PF that further words name.
+    let own = |w: &String| ["pf", "withdrawal", "balance", "account", "passbook", "number"].contains(&w.as_str());
+    let only_pf = any(&["pf"])
+        && (any(&["withdrawal", "balance", "claim", "account", "passbook"])
+            || words.iter().all(|w| own(w) || is_action(w) || tokens::is_common(w) || !country(w).is_empty()));
+    if any(&["epf", "epfo", "uan"]) || only_pf {
         // The office moved to the first. Its services for members are still on the second.
         out.extend(["epfo.gov.in", "epfindia.gov.in"]);
     }
@@ -309,8 +314,19 @@ mod tests {
         assert_eq!(first("aadhar card download"), Some("uidai.gov.in"));
         assert_eq!(first("link PAN with Aadhaar"), Some("incometax.gov.in"));
         assert_eq!(first("voter id card"), Some("eci.gov.in"));
-        assert_eq!(first("pf balance"), Some("epfo.gov.in"));
-        for other in ["frying pan", "peter pan", "voter id", "us voter card", "uk voter card", "pf", "id card"] {
+        for search in ["pf balance", "pf", "pf login", "pf india", "how to claim pf"] {
+            assert_eq!(first(search), Some("epfo.gov.in"), "{search}");
+        }
+        for other in [
+            "frying pan",
+            "peter pan",
+            "voter id",
+            "us voter card",
+            "uk voter card",
+            "zanu pf",
+            "100 pf capacitor",
+            "id card",
+        ] {
             assert_eq!(first(other), None, "{other}");
         }
     }

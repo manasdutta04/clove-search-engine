@@ -76,7 +76,8 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 
 If the search names a document that one office issues, up to 300 pages of that office are looked at too, even if
 they have only one word of the search. Its front page, and pages with "home" in the title, always count as pages about the document. So far this is for Aadhaar, PAN, voter cards and provident funds of India.
-"Voter card" is taken as the Indian one, unless the search names another country.
+"Voter card" is taken as the Indian one, unless the search names another country. "PF" is taken as the provident
+fund if there is no other word that says what it is, so "zanu pf" finds the party.
 
 ## 4. Variety
 
