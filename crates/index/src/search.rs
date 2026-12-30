@@ -235,6 +235,19 @@ impl Searcher {
             self.order(&mut own, query, &words);
             found.extend(own);
         }
+        // `irctc login` is about a site. Its front page may be a form without the word `login`.
+        if let Some(name) = meaning::site_to_visit(&words)
+            && query.sites.is_empty()
+        {
+            let there = Query { words: name.to_vec(), ..query.clone() };
+            let (mut own, _) = self.candidates(&there, name, wishes, Look::All)?;
+            self.order(&mut own, &there, name);
+            let joined = tokens::name(&name.join(" "));
+            own.retain(|c| c.has(SERVICE) || c.facts.home && (c.has(OFFICIAL) || is_name_of(&c.url, &joined)));
+            own.iter_mut()
+                .for_each(|c| c.factor(self.weights.visit, "the search asks for this site, to do something there"));
+            found.extend(own);
+        }
         // The better score counts for a page that was found twice.
         found.sort_by(|a, b| b.score.total_cmp(&a.score).then_with(|| a.url.cmp(&b.url)));
         let mut seen = HashSet::new();
@@ -490,6 +503,7 @@ impl Searcher {
             })
             .filter_map(|c| Some(address::same_page_key(&address::clean(c.facts.official.as_ref()?)?)))
             .collect();
+        let service_page = meaning::service_page(&joined).and_then(address::clean).map(|u| address::same_page_key(&u));
         // Many sites have the same page in dozens of languages.
         let any_language = query.lang.is_none() && joined.is_ascii();
         let english: HashSet<String> = found
@@ -514,8 +528,15 @@ impl Searcher {
             .collect();
         let topic: Vec<_> = weighed.iter().filter(|w| !meaning::is_action(&w.0)).cloned().collect();
         for c in found.iter_mut() {
-            if official.contains(&address::same_page_key(&c.url)) {
-                c.factor(w.official, "the official site, as an article with this name says");
+            let key = address::same_page_key(&c.url);
+            // `uber.com` sends everybody on to a page such as `/in/en/`.
+            let front = || c.url.join("/").is_ok_and(|f| official.contains(&address::same_page_key(&f)));
+            if service_page.as_ref() == Some(&key) {
+                c.factor(w.service_page, SERVICE);
+                c.fine_with_little_text();
+            } else if official.contains(&key) || c.facts.home && front() {
+                c.factor(w.official, OFFICIAL);
+                c.fine_with_little_text();
             }
             let title = tokens::words(crate::suggest::title_name(&c.title));
             let title_words = tokens::words(&c.title);
@@ -586,6 +607,9 @@ impl Searcher {
     }
 }
 
+const OFFICIAL: &str = "the official site, as an article with this name says";
+const SERVICE: &str = "the page of the service with this name";
+
 /// Articles with fewer links from others are not used to say what a name means.
 pub const KNOWN: u32 = 20;
 
@@ -616,7 +640,7 @@ fn first_reasons(facts: &Facts, text: f32) -> Vec<(String, f32)> {
 fn is_name_of(url: &Url, joined: &str) -> bool {
     let host = url.host_str().unwrap_or("");
     let site = address::site(host);
-    crate::build::site_name(host) == joined || site.replace('.', "") == joined
+    crate::build::site_names(host).iter().any(|n| n == joined) || site.replace('.', "") == joined
 }
 
 /// `/de/donate`, `/zh_CN/` or `de.example.org`, on a page that is not in English. Which language it is
@@ -676,10 +700,14 @@ impl Candidate {
         self.reasons.push((why.to_string(), by));
     }
 
-    /// The start page of an office is often a form with hardly any text.
+    fn has(&self, reason: &str) -> bool {
+        self.reasons.iter().any(|(why, _)| why == reason)
+    }
+
+    /// The start page of an office or a service is often a form with hardly any text.
     fn fine_with_little_text(&mut self) {
         if self.facts.votes > 0 && self.facts.faults.len() == 1 && self.facts.faults[0] == crate::quality::LITTLE_TEXT {
-            self.factor(1.0 / self.facts.quality, "little text is fine for an office that others link to");
+            self.factor(1.0 / self.facts.quality, "little text is fine for an official page that others link to");
         }
     }
 

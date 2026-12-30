@@ -266,7 +266,7 @@ async fn floods_are_stopped_for_one_visitor_only() {
 async fn a_site_that_we_could_not_read_says_so() {
     let page = text(get("/search?q=nutmeg").await).await;
     assert!(page.contains("Spice &lt;i&gt;from&lt;/i&gt; a seed. This site does not let Clove Search read its pages."));
-    assert!(page.contains("Its name comes from Wikipedia"));
+    assert!(page.contains("What it is called comes from Wikipedia"));
     assert_eq!(page.matches("does not let Clove Search read").count(), 1);
     let answer = text(get("/api/search?q=nutmeg").await).await;
     assert_eq!(answer.matches("\"unread\":true").count(), 1);

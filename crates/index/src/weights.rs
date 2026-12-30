@@ -69,6 +69,10 @@ weights! {
     also: 1.1,
     /// For the site that an article with the name names as the official one.
     official: 2.2,
+    /// For the page of a service whose official address shows no page.
+    service_page: 5.0,
+    /// For the front page of the site in a search such as `irctc login`.
+    visit: 1.5,
     /// For a translated page of a site that also has one in English that fits.
     translation: 0.4,
     front_page: 1.8,

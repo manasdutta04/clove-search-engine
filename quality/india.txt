@@ -1,0 +1,35 @@
+# Everyday searches in India for a site or a service, used to tune the ranking. See india-fresh.txt.
+#
+sbi net banking => onlinesbi.sbi onlinesbi.sbi.bank.in sbi.bank.in sbi.co.in
+sbi => sbi.bank.in sbi.co.in onlinesbi.sbi
+hdfc net banking => hdfcbank.com hdfc.bank.in
+icici bank login => icicibank.com icici.bank.in
+gmail => mail.google.com gmail.com google.com/gmail workspace.google.com/gmail
+gmail login => mail.google.com gmail.com accounts.google.com google.com/gmail workspace.google.com/gmail
+irctc login => irctc.co.in
+train ticket booking => irctc.co.in
+pnr status => indianrail.gov.in irctc.co.in
+flipkart => flipkart.com
+amazon india => amazon.in
+paytm => paytm.com
+phonepe => phonepe.com
+google pay => pay.google.com
+zomato => zomato.com
+swiggy => swiggy.com
+whatsapp web => web.whatsapp.com
+instagram login => instagram.com
+facebook login => facebook.com
+youtube => youtube.com
+hotstar => hotstar.com jiohotstar.com
+jio recharge => jio.com
+airtel recharge => airtel.in
+income tax login => incometax.gov.in
+gst login => gst.gov.in
+digilocker => digilocker.gov.in
+passport seva => passportindia.gov.in
+lic premium payment => licindia.in
+naukri => naukri.com
+cowin certificate => cowin.gov.in
+google drive => drive.google.com google.com/drive workspace.google.com/products/drive
+outlook login => outlook.com outlook.live.com outlook.office.com microsoft.com
+uber => uber.com

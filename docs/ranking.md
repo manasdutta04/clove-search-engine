@@ -63,6 +63,7 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The official site of the thing with this name, as its Wikipedia article says | 2.2 |
 | The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
+| The search is the name of a site with "login", "sign in", "net banking" or "website" after it, and this is the front page of that site | 1.5, times the factors for the name alone |
 | The share of the search that is in the title and the address, where rare words count more | 1 to 1.5 |
 | Misses a word of the search | 0.6 |
 | The search asks how to do something, and the page says "how to" | 1.25 |
@@ -74,6 +75,14 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The same, but neither the site nor the title is about that country | 0.6 |
 | A translation, such as `/de/` or `de.example.org`, if the site also has an English page that fits. Not if the search has letters other than A to Z | 0.4 |
 
+The front page of a site is the one at `/`. If we do not have that, a page such as `/in/en/` or `/home` in English takes
+its place. The name of a site is the last part of its address before the ending: `github` for `github.com`. For
+`axis.bank.in` it is `axis` and `axis bank`, because only banks can have such an address. If a Wikipedia article names
+no official site, but has an address such as `Hotstar.com` among its other names, that is taken as the official one.
+
+The official address of a few services only leads to a form for logging in, or shows an error: Gmail, Google Drive
+and the State Bank of India. `service_page` in `meaning.rs` names the page to show for each. It gets a factor of 5.
+
 If the search names a document that one office issues, up to 300 pages of that office are looked at too, even if
 they have only one word of the search. Its front page, and pages with "home" in the title, always count as pages about the document. So far this is for Aadhaar, PAN, voter cards and provident funds of India.
 "Voter card" is taken as the Indian one, unless the search names another country. "PF" is taken as the provident
@@ -81,9 +90,9 @@ fund if there is no other word that says what it is, so "zanu pf" finds the part
 
 ### Sites that refuse the crawler
 
-Some servers answer the crawler with "403 Forbidden", so we have none of their pages. If a Wikipedia article that at
-least 20 others link to names such a site as the official one, its front page is in the index under the name and the
-short description of that article. The usual rules decide its place, but it has no text that could fit or fail.
+Some servers answer the crawler with "403 Forbidden", so we have none of their pages. If a Wikipedia article names
+such a site as the official one, its front page is in the index under the name and the short description of that
+article. If none does, it is there under its address. The usual rules decide its place, but it has no text that could fit or fail.
 The result says that we could not read the site. We never try to get around a refusal, and a site whose robots.txt
 keeps the crawler out is not listed at all.
 
@@ -105,7 +114,8 @@ article. Nothing is written or changed by a machine.
 - All weights are in [weights.rs](../crates/index/src/weights.rs). `clove-search measure --set title=3`
   tries another value, and `--sweep` tries several for each weight.
 - [quality/fresh.txt](../quality/fresh.txt) is a second list. Weights are never tuned with it. It shows
-  whether a change helps in general or only on the first list.
+  whether a change helps in general or only on the first list. [quality/india.txt](../quality/india.txt) and
+  [quality/india-fresh.txt](../quality/india-fresh.txt) do the same for everyday searches in India.
 - `clove-search measure` runs the searches in [quality/searches.txt](../quality/searches.txt) and says
   how often a good page came first. Run it before and after every change to the ranking.
 

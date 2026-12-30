@@ -1,0 +1,34 @@
+# More everyday searches in India. Written before the results were seen, never used to tune the ranking.
+#
+axis bank net banking => axisbank.com axis.bank.in
+pnb net banking => pnbindia.in netpnb.com pnb.bank.in
+kotak bank login => kotak.com kotak.bank.in
+bank of baroda => bankofbaroda.in bankofbaroda.bank.in bankofbaroda.com
+canara bank => canarabank.com canarabank.bank.in
+google maps => maps.google.com google.com/maps
+twitter login => x.com twitter.com
+linkedin => linkedin.com
+netflix => netflix.com
+amazon prime video => primevideo.com amazon.com/primevideo
+myntra => myntra.com
+meesho => meesho.com
+bookmyshow => bookmyshow.com
+makemytrip => makemytrip.com
+redbus => redbus.in
+ola cabs => olacabs.com
+vi recharge => myvi.in
+bsnl => bsnl.co.in
+ration card => nfsa.gov.in dfpd.gov.in
+driving licence apply => parivahan.gov.in sarathi.parivahan.gov.in
+vahan => parivahan.gov.in vahan.parivahan.gov.in
+umang => umang.gov.in
+pm kisan => pmkisan.gov.in
+ayushman card => pmjay.gov.in beneficiary.nha.gov.in nha.gov.in
+ncert books => ncert.nic.in
+nta neet => neet.nta.nic.in nta.ac.in
+ssc => ssc.gov.in ssc.nic.in
+zerodha login => zerodha.com
+groww => groww.in
+nse india => nseindia.com
+moneycontrol => moneycontrol.com
+cricbuzz => cricbuzz.com

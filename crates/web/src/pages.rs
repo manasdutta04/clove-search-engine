@@ -55,8 +55,8 @@ pub fn about(s: &Settings, stats: &Stats) -> Html {
             h2 { "The crawler" }
             p { "It follows robots.txt, visits a site with one request at a time and rests between them. To keep a page out
                  of the index, use a robots.txt rule or a " code { "noindex" } " tag." }
-            p { "Some servers refuse the crawler without such a rule. If Wikipedia names one of them as an official site, its
-                 front page can be found by name. The result then says that we could not read it." }
+            p { "Some servers refuse the crawler without such a rule. If we know of such a site, its front page can still
+                 be found by its name. The result then says that we could not read it." }
         },
     )
 }

@@ -212,7 +212,7 @@ fn result(hit: &Hit) -> Html {
                         li { span.by { "× " (format!("{by:.2}")) } " " (why) }
                     }
                     li { @match hit.trackers {
-                        _ if hit.closed => "Listed by its address. Its name comes from Wikipedia, which calls this the official site",
+                        _ if hit.closed => "Listed by its address. What it is called comes from Wikipedia or from the address",
                         0 => "No known trackers found on the page",
                         1 => "1 known ad or tracking script on the page",
                         n => { (n) " known ad or tracking scripts on the page" }

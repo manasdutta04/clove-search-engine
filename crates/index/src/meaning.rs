@@ -151,6 +151,42 @@ pub fn offices(words: &[String]) -> Vec<&'static str> {
     out
 }
 
+/// Services whose official address only leads to a form for logging in, or shows an error, and the page to
+/// show for them instead. The name is written as in `tokens::name`.
+pub fn service_page(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "gmail" | "googlemail" => "https://workspace.google.com/gmail/",
+        "googledrive" => "https://workspace.google.com/products/drive/",
+        "sbi" | "statebankofindia" => "https://onlinesbi.sbi.bank.in/",
+        _ => return None,
+    })
+}
+
+/// The name of a site in `irctc login` or `sbi net banking`. The words after it only say what somebody
+/// wants to do there, and the front page of the site need not have them.
+pub fn site_to_visit(words: &[String]) -> Option<&[String]> {
+    const VISITS: &[&[&str]] = &[
+        &["login"],
+        &["log", "in"],
+        &["signin"],
+        &["sign", "in"],
+        &["netbanking"],
+        &["net", "banking"],
+        &["internet", "banking"],
+        &["official", "site"],
+        &["official", "website"],
+        &["website"],
+    ];
+    let mut name = words;
+    while let Some(end) =
+        VISITS.iter().find(|v| name.len() > v.len() && name.iter().rev().zip(v.iter().rev()).all(|(a, b)| a == b))
+    {
+        name = &name[..name.len() - end.len()];
+    }
+    let real = name.len() < words.len() && name.last().is_some_and(|w| !tokens::is_common(w));
+    real.then_some(name)
+}
+
 /// `how to boil eggs`, `how do I boil eggs`.
 pub fn wants_instructions(words: &[String]) -> bool {
     let word = |n: usize| words.get(n).map_or("", String::as_str);
@@ -328,6 +364,17 @@ mod tests {
             "id card",
         ] {
             assert_eq!(first(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn sites_to_visit() {
+        let name = |s: &str| site_to_visit(&tokens::words(s)).map(|w| w.join(" "));
+        assert_eq!(name("irctc login").as_deref(), Some("irctc"));
+        assert_eq!(name("Axis Bank net banking login").as_deref(), Some("axis bank"));
+        assert_eq!(name("gmail sign in").as_deref(), Some("gmail"));
+        for other in ["login", "net banking", "irctc", "how to login", "banking", "sign in the sky"] {
+            assert_eq!(name(other), None, "{other}");
         }
     }
 

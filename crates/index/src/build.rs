@@ -7,9 +7,7 @@ use crate::{
     facts::Facts,
     farms::{self, Suspect},
     graph::Graph,
-    quality, schema,
-    search::KNOWN,
-    suggest, texts, tokens, twins,
+    quality, schema, suggest, texts, tokens, twins,
 };
 use anyhow::{Context, Result, bail};
 use clove_core::{address, page::Page};
@@ -165,11 +163,15 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
             if !gathered.is_newest(key, number, line) || copies.contains(&key) {
                 continue;
             }
-            // Without an article that says what it is, a closed site would be a bare address.
+            // An article says what a closed site is. If there is none, people may still look for it by its
+            // address.
             let page = match gathered.owners.get(&key) {
                 _ if !page.closed => page,
                 Some(owner) => owner.page(page),
-                None => continue,
+                None => {
+                    let host = url.host_str().unwrap_or("");
+                    Page { title: host.strip_prefix("www.").unwrap_or(host).to_string(), ..page }
+                }
             };
             let (mut document, facts) = document(&page, &url, key, &gathered, &authority);
             document.add_u64(fields.text_at, texts.add(&page.body)?);
@@ -350,7 +352,7 @@ fn gather(files: &[PathBuf], places: HashMap<u64, Place>) -> Result<Gathered> {
                     ));
                 }
             }
-            let owner = Some(&page).filter(|p| p.mentions >= KNOWN).and_then(|p| address::clean(p.official()?));
+            let owner = Some(&page).filter(|p| p.mentions > 0).and_then(|p| address::clean(&official(p)?));
             let owner = owner.map(|site| (hash(&address::same_page_key(&site)), Owner::of(&page)));
             // All slow work is done. Only now take the lock.
             let mut g = all.lock().unwrap_or_else(|e| e.into_inner());
@@ -415,10 +417,52 @@ fn copies(g: &Gathered, authority: &HashMap<String, f32>) -> HashSet<u64> {
     out
 }
 
+/// The official site of what an article is about. If the article names none, one of its other names may
+/// be an address: `Hotstar.com`, if it is also called `Hotstar`.
+fn official(page: &Page) -> Option<String> {
+    if page.mentions == 0 {
+        return None;
+    }
+    if let Some(site) = page.official() {
+        return Some(site.to_string());
+    }
+    let title = tokens::name(suggest::title_name(&page.title));
+    let is_called = |name: &str| title == name || page.names.iter().any(|n| tokens::name(n) == name);
+    let mut hosts = page
+        .names
+        .iter()
+        .map(|n| n.to_lowercase())
+        .filter(|n| n.ends_with(".com") && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'.'));
+    hosts.find(|h| address::site(h) == h && is_called(&site_name(h))).map(|h| format!("https://{h}/"))
+}
+
 /// `github` for `github.com`, as one word in the form that searches have too.
 pub fn site_name(host: &str) -> String {
     let label = address::site(host).split('.').next().unwrap_or("");
     tokens::name(&label.replace('-', ""))
+}
+
+/// All names of a site: `axis` and `axisbank` for `axis.bank.in`, where only banks can have a name.
+pub fn site_names(host: &str) -> Vec<String> {
+    let site = address::site(host);
+    let bank = site.strip_suffix(".bank.in").or_else(|| site.strip_suffix(".bank"));
+    let bank = bank.map(|name| tokens::name(&format!("{}bank", name.replace('-', ""))));
+    [Some(site_name(host)), bank].into_iter().flatten().filter(|n| !n.is_empty()).collect()
+}
+
+/// `/in/en/`, `/en-us` or `/home`: where many sites send everybody who asks for `/`.
+fn is_like_front(path: &str) -> bool {
+    let place = |part: &str| {
+        let (a, b) = part.split_once(['-', '_']).unwrap_or((part, "xx"));
+        let short = |s: &str| s.len() == 2 && s.bytes().all(|b| b.is_ascii_alphabetic());
+        short(a) && short(b)
+    };
+    let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty()).collect();
+    match parts.as_slice() {
+        [one] => place(one) || matches!(*one, "home" | "landing"),
+        [one, two] => place(one) && (place(two) || *two == "home"),
+        _ => false,
+    }
 }
 
 fn document(
@@ -448,13 +492,17 @@ fn document(
         inside: g.inside.get(&key).copied().unwrap_or(0),
         quality,
         faults: faults.into_iter().map(String::from).collect(),
-        home: url.path() == "/" && url.query().is_none(),
+        home: url.query().is_none()
+            && (url.path() == "/"
+                || is_like_front(url.path())
+                    && matches!(page.lang.as_str(), "" | "en")
+                    && url.join("/").is_ok_and(|f| !g.places.contains_key(&hash(&address::same_page_key(&f))))),
         trackers: page.signals.trackers,
         print: twins::print(&words),
         mentions: page.mentions,
         site: g.name_of(host),
         also: page.names.iter().filter(|_| !page.closed).map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
-        official: page.official().map(str::to_string),
+        official: official(page),
         closed: page.closed,
     };
     let mut d = TantivyDocument::default();
@@ -493,7 +541,7 @@ fn document(
         page.names.iter().chain([&page.title]).for_each(|name| d.add_text(f.names, tokens::name(name)));
     }
     if facts.home {
-        d.add_text(f.names, site_name(host));
+        site_names(host).iter().for_each(|name| d.add_text(f.names, name));
     }
     d.add_text(f.lang, &page.lang);
     d.add_bool(f.adult, quality::adult(page));
@@ -503,4 +551,40 @@ fn document(
     d.add_text(f.facts, serde_json::to_string(&facts).unwrap_or_default());
     d.add_f64(f.standing, f64::from(facts.standing()));
     (d, facts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_of_sites() {
+        assert_eq!(site_names("www.axis.bank.in"), ["axis", "axisbank"]);
+        assert_eq!(site_names("onlinesbi.sbi.bank.in"), ["sbi", "sbibank"]);
+        assert_eq!(site_names("docs.github.com"), ["github"]);
+        assert_eq!(site_names("news.bbc.co.uk"), ["bbc"]);
+    }
+
+    #[test]
+    fn front_pages_at_other_addresses() {
+        for path in ["/in/en/", "/en-us", "/en_IN/", "/home", "/en/home"] {
+            assert!(is_like_front(path), "{path}");
+        }
+        for path in ["/", "/help", "/in/help", "/en/us/x", "/in/en/safety", "/home/kit"] {
+            assert!(!is_like_front(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn an_address_among_the_names() {
+        let site = |title: &str, names: &[&str]| {
+            let names = names.iter().map(|n| n.to_string()).collect();
+            official(&Page { title: format!("{title} - Wikipedia"), names, mentions: 50, ..Page::default() })
+        };
+        assert_eq!(site("Gmail", &["Google Mail", "Gmail.com"]).as_deref(), Some("https://gmail.com/"));
+        assert_eq!(site("Disney+ Hotstar", &["Hotstar", "Hotstar.com"]).as_deref(), Some("https://hotstar.com/"));
+        // Not every address is that of the thing itself.
+        assert_eq!(site("Dot-com bubble", &["Dot com", "Pets.com"]), None);
+        assert_eq!(site("Gmail", &["@gmail.com", "mail.gmail.com"]), None);
+    }
 }

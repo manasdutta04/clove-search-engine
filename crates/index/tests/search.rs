@@ -506,8 +506,8 @@ fn a_site_that_refuses_us_is_found_by_its_name() {
     store.add(&article("Cinnamon Films", "https://films.example/", "Pornographic film studio")).unwrap();
     store.add(&closed("https://www.psc.example/")).unwrap();
     store.add(&closed("https://films.example/")).unwrap();
-    // Nobody says what this is.
-    store.add(&closed("https://unknown.example/")).unwrap();
+    // No article is about this one. It can only be found by its address.
+    store.add(&closed("https://www.nutfood.example/")).unwrap();
     // A copy that we could read is better, even an older one.
     store.add(&page("https://open.example/", "Open Office", "Welcome to the open office.", &[])).unwrap();
     store.add(&closed("https://open.example/")).unwrap();
@@ -525,7 +525,65 @@ fn a_site_that_refuses_us_is_found_by_its_name() {
             ("Pepper Commission".into(), "Office for pepper".into())
         );
     }
+    assert_eq!(find("nutfood")[0].url, "https://www.nutfood.example/");
     assert!(find("open office").iter().all(|h| !h.closed));
-    assert!(find("unknown").iter().all(|h| !h.closed));
+    assert!(find("food").iter().all(|h| !h.closed));
     assert!(find("cinnamon films").iter().all(|h| !h.closed));
+}
+
+#[test]
+fn the_page_of_a_service_has_a_factor() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    store.add(&page("https://workspace.google.com/gmail/", "Gmail: Secure email", "Gmail for all.", &[])).unwrap();
+    store.add(&page("https://tips.example/gmail", "Gmail", "Gmail, Gmail and more Gmail login.", &[])).unwrap();
+    let article = Page {
+        mentions: 500,
+        ..page(
+            "https://en.wikipedia.org/wiki/Taxi",
+            "Taxi - Wikipedia",
+            "A company.",
+            &[("https://taxi.example/", "site")],
+        )
+    };
+    store.add(&article).unwrap();
+    store.add(&page("https://www.taxi.example/in/en/", "Get a ride with Taxi", "Taxi rides.", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    for search in ["gmail", "gmail login"] {
+        let first = &find(search)[0];
+        assert_eq!(first.url, "https://workspace.google.com/gmail/", "{search}");
+        assert!(first.reasons.iter().any(|r| r.0.contains("the page of the service")), "{search}");
+    }
+    // The article names `taxi.example/`, which leads to this page.
+    let taxi = find("taxi");
+    let front = taxi.iter().find(|h| h.url == "https://www.taxi.example/in/en/").unwrap();
+    assert!(front.reasons.iter().any(|r| r.0.contains("the official site")));
+}
+
+#[test]
+fn a_site_is_found_by_its_name_and_what_to_do_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    store.add(&page("https://www.rail.example/", "Next generation tickets", "Trains.", &[])).unwrap();
+    store
+        .add(&page("https://help.example/", "How to use the rail login", "The rail login needs a name.", &[]))
+        .unwrap();
+    store.add(&page("https://www.pepper.bank.in/", "Personal banking", "Accounts.", &[])).unwrap();
+    store
+        .add(&page("https://tips.example/x", "Pepper Bank net banking tips", "Pepper bank net banking.", &[]))
+        .unwrap();
+    store.add(&page("https://taxi.example/in/en/", "Ride with us", "Rides.", &[])).unwrap();
+    store.add(&page("https://taxi.example/in/en/safety", "Safety of a taxi", "Taxi.", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let first = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits[0].url.clone();
+    assert_eq!(first("rail login"), "https://www.rail.example/");
+    assert_eq!(first("pepper bank net banking"), "https://www.pepper.bank.in/");
+    assert_eq!(first("pepper bank"), "https://www.pepper.bank.in/");
+    assert_eq!(first("taxi"), "https://taxi.example/in/en/");
+    assert_eq!(first("how to use the rail login"), "https://help.example/");
 }
