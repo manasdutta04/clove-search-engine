@@ -7,7 +7,9 @@ use crate::{
     facts::Facts,
     farms::{self, Suspect},
     graph::Graph,
-    quality, schema, suggest, texts, tokens, twins,
+    quality, schema,
+    search::KNOWN,
+    suggest, texts, tokens, twins,
 };
 use anyhow::{Context, Result, bail};
 use clove_core::{address, page::Page};
@@ -39,6 +41,8 @@ struct Place {
     /// From an import of an encyclopedia. It knows more about a page than a visit can tell, such as
     /// its other names, so it wins over a visit even if that is newer.
     article: bool,
+    /// Only the address is known, so every real copy is better.
+    closed: bool,
     file: u32,
     line: u32,
     fetched: i64,
@@ -57,6 +61,40 @@ struct Gathered {
     words: HashMap<String, u32>,
     /// For each host: its pages, and how many of their titles have the same end.
     title_ends: HashMap<String, (u32, HashMap<String, u32>)>,
+    /// For each official site: the best known article that names it.
+    owners: HashMap<u64, Owner>,
+}
+
+/// What an article says about the thing whose official site it names.
+struct Owner {
+    mentions: u32,
+    name: String,
+    kind: String,
+    names: Vec<String>,
+    adult: bool,
+}
+
+impl Owner {
+    fn of(article: &Page) -> Owner {
+        let start = article.body.lines().next().unwrap_or("");
+        let words = tokens::words(&format!("{} {} {start}", article.title, article.description));
+        Owner {
+            mentions: article.mentions,
+            name: suggest::title_name(&article.title).to_string(),
+            kind: article.description.clone(),
+            names: article.names.clone(),
+            // The site itself cannot tell us.
+            adult: words.iter().any(|w| w.starts_with("porn") || w == "erotic" || w == "escort"),
+        }
+    }
+
+    /// The page of a closed site, as far as others tell what it is.
+    fn page(&self, closed: Page) -> Page {
+        let mut page = Page { title: self.name.clone(), description: self.kind.clone(), ..closed };
+        page.names = self.names.clone();
+        page.signals.adult = self.adult;
+        page
+    }
 }
 
 impl Gathered {
@@ -127,6 +165,12 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
             if !gathered.is_newest(key, number, line) || copies.contains(&key) {
                 continue;
             }
+            // Without an article that says what it is, a closed site would be a bare address.
+            let page = match gathered.owners.get(&key) {
+                _ if !page.closed => page,
+                Some(owner) => owner.page(page),
+                None => continue,
+            };
             let (mut document, facts) = document(&page, &url, key, &gathered, &authority);
             document.add_u64(fields.text_at, texts.add(&page.body)?);
             if let Some(text) = suggest::usable(suggest::title_name(&page.title)).filter(|_| !quality::adult(&page)) {
@@ -236,6 +280,7 @@ fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
                 fetched: page.fetched,
                 gone: page.gone,
                 article: page.mentions > 0,
+                closed: page.closed,
             };
             let key = hash(&address::same_page_key(&url));
             hosts.insert(farms::site_of(&url));
@@ -249,7 +294,7 @@ fn newest(files: &[PathBuf]) -> Result<HashMap<u64, Place>> {
         suspects.lock().unwrap_or_else(|e| e.into_inner()).extend(looks);
         let mut all = all.lock().unwrap_or_else(|e| e.into_inner());
         for (key, place) in found {
-            let order = |p: &Place| (p.article, p.fetched, p.file, p.line);
+            let order = |p: &Place| (p.article, !p.closed, p.fetched, p.file, p.line);
             if all.get(&key).is_none_or(|p| order(p) < order(&place)) {
                 all.insert(key, place);
             }
@@ -305,8 +350,16 @@ fn gather(files: &[PathBuf], places: HashMap<u64, Place>) -> Result<Gathered> {
                     ));
                 }
             }
+            let owner = Some(&page).filter(|p| p.mentions >= KNOWN).and_then(|p| address::clean(p.official()?));
+            let owner = owner.map(|site| (hash(&address::same_page_key(&site)), Owner::of(&page)));
             // All slow work is done. Only now take the lock.
             let mut g = all.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some((site, owner)) = owner {
+                let order = |o: &Owner| (o.mentions, std::cmp::Reverse(o.name.clone()));
+                if g.owners.get(&site).is_none_or(|o| order(o) < order(&owner)) {
+                    g.owners.insert(site, owner);
+                }
+            }
             if print != 0 {
                 let twins = g.prints.entry(print).or_default();
                 if !twins.iter().any(|t| t.0 == key) {
@@ -378,7 +431,7 @@ fn document(
     let (_, f) = schema::schema();
     let host = url.host_str().unwrap_or("");
     let words = tokens::words(&page.body);
-    let (quality, faults) = quality::quality(page, &words);
+    let (quality, faults) = if page.closed { (1.0, Vec::new()) } else { quality::quality(page, &words) };
     let anchors = g.anchors.get(&key);
     let mut names: HashMap<String, u32> = HashMap::new();
     for (text, _) in anchors.into_iter().flatten() {
@@ -400,8 +453,9 @@ fn document(
         print: twins::print(&words),
         mentions: page.mentions,
         site: g.name_of(host),
-        also: page.names.iter().map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
+        also: page.names.iter().filter(|_| !page.closed).map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
         official: page.official().map(str::to_string),
+        closed: page.closed,
     };
     let mut d = TantivyDocument::default();
     d.add_text(f.url, url.as_str());
@@ -434,6 +488,9 @@ fn document(
     if page.mentions > 0 {
         d.add_text(f.names, tokens::name(suggest::title_name(&page.title)));
         facts.also.iter().for_each(|name| d.add_text(f.names, name));
+    }
+    if page.closed {
+        page.names.iter().chain([&page.title]).for_each(|name| d.add_text(f.names, tokens::name(name)));
     }
     if facts.home {
         d.add_text(f.names, site_name(host));

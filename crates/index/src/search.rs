@@ -83,6 +83,8 @@ pub struct Hit {
     pub published: Option<i64>,
     pub lang: String,
     pub trackers: u32,
+    /// The site refuses our crawler, so nobody has looked at the page.
+    pub closed: bool,
     pub score: f32,
     /// What helped or hurt this page, and by which factor.
     pub reasons: Vec<(String, f32)>,
@@ -660,10 +662,15 @@ impl Candidate {
             icon: None,
             url: self.url.into(),
             title: snippet::mark(&title, wanted),
-            snippet: snippet::snippet(text, &self.description, wanted),
+            snippet: if self.facts.closed {
+                snippet::mark(&self.description, wanted)
+            } else {
+                snippet::snippet(text, &self.description, wanted)
+            },
             published: self.published,
             lang: self.lang,
             trackers: self.facts.trackers,
+            closed: self.facts.closed,
             score: self.score,
             reasons: self.reasons,
         }

@@ -186,6 +186,9 @@ fn tile(name: &str, host: &str) -> Html {
     html! { span class=(format!("tile t{colour}")) aria-hidden="true" { (letter) } }
 }
 
+/// Said openly, because nobody has checked what is on the page.
+const CLOSED: &str = "This site does not let Clove Search read its pages.";
+
 fn result(hit: &Hit) -> Html {
     let host = hit.crumbs.split(" › ").next().unwrap_or("");
     let name = hit.site.as_deref().unwrap_or(host);
@@ -203,7 +206,7 @@ fn result(hit: &Hit) -> Html {
                 }
                 h2 { (marked(&hit.title)) }
             }
-            p.text { @if let Some(d) = hit.published { span.date { (day::show(d)) } " " } (marked(&hit.snippet)) }
+            p.text { @if let Some(d) = hit.published { span.date { (day::show(d)) } " " } (marked(&hit.snippet)) @if hit.closed { @if !hit.snippet.is_empty() { ". " } (CLOSED) } }
             details.why lang="en" {
                 summary title="Why this result" { (view::info()) span { "Why this result" } }
                 ul {
@@ -211,6 +214,7 @@ fn result(hit: &Hit) -> Html {
                         li { span.by { "× " (format!("{by:.2}")) } " " (why) }
                     }
                     li { @match hit.trackers {
+                        _ if hit.closed => "Listed by its address. Its name comes from Wikipedia, which calls this the official site",
                         0 => "No known trackers found on the page",
                         1 => "1 known ad or tracking script on the page",
                         n => { (n) " known ad or tracking scripts on the page" }

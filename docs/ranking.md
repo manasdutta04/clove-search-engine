@@ -79,6 +79,14 @@ they have only one word of the search. Its front page, and pages with "home" in 
 "Voter card" is taken as the Indian one, unless the search names another country. "PF" is taken as the provident
 fund if there is no other word that says what it is, so "zanu pf" finds the party.
 
+### Sites that refuse the crawler
+
+Some servers answer the crawler with "403 Forbidden", so we have none of their pages. If a Wikipedia article that at
+least 20 others link to names such a site as the official one, its front page is in the index under the name and the
+short description of that article. The usual rules decide its place, but it has no text that could fit or fail.
+The result says that we could not read the site. We never try to get around a refusal, and a site whose robots.txt
+keeps the crawler out is not listed at all.
+
 ## 4. Variety
 
 Every further page of the same site counts for 0.75 of the one before, so one site cannot fill the

@@ -32,6 +32,9 @@ pub struct Facts {
     /// The site that the article names as the official one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub official: Option<String>,
+    /// The site refuses our crawler. Its name comes from the article about it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 fn is_zero(n: &u32) -> bool {

@@ -446,3 +446,48 @@ fn the_office_that_issues_a_document_is_found_by_one_word() {
     assert_ne!(find("voter id card apply uk").first().map(|h| h.url.as_str()), Some(portal));
     assert!(find("voter id card site:money1.example.net").iter().all(|h| h.url.contains("money1")));
 }
+
+#[test]
+fn a_site_that_refuses_us_is_found_by_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let article = |name: &str, site: &str, kind: &str| Page {
+        mentions: 300,
+        description: kind.into(),
+        names: vec!["PSC".into()],
+        ..page(
+            &format!("https://en.wikipedia.org/wiki/{name}"),
+            &format!("{name} - Wikipedia"),
+            &format!("{name} is an office."),
+            &[(site, "site")],
+        )
+    };
+    let closed = |url: &str| Page { url: url.into(), fetched: 9, closed: true, ..Page::default() };
+    store.add(&article("Pepper Commission", "https://psc.example/", "Office for pepper")).unwrap();
+    store.add(&article("Open Office", "https://open.example/", "Office")).unwrap();
+    store.add(&article("Cinnamon Films", "https://films.example/", "Pornographic film studio")).unwrap();
+    store.add(&closed("https://www.psc.example/")).unwrap();
+    store.add(&closed("https://films.example/")).unwrap();
+    // Nobody says what this is.
+    store.add(&closed("https://unknown.example/")).unwrap();
+    // A copy that we could read is better, even an older one.
+    store.add(&page("https://open.example/", "Open Office", "Welcome to the open office.", &[])).unwrap();
+    store.add(&closed("https://open.example/")).unwrap();
+    store.add(&page("https://coaching.example/psc", "PSC exam", "All about the PSC exam.", &[])).unwrap();
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    for search in ["psc", "pepper commission"] {
+        let first = &find(search)[0];
+        assert_eq!((first.url.as_str(), first.closed), ("https://www.psc.example/", true), "{search}");
+        let shown = |m: &[(String, bool)]| m.iter().map(|p| p.0.as_str()).collect::<String>();
+        assert_eq!(
+            (shown(&first.title), shown(&first.snippet)),
+            ("Pepper Commission".into(), "Office for pepper".into())
+        );
+    }
+    assert!(find("open office").iter().all(|h| !h.closed));
+    assert!(find("unknown").iter().all(|h| !h.closed));
+    assert!(find("cinnamon films").iter().all(|h| !h.closed));
+}

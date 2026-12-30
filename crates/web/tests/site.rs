@@ -44,6 +44,8 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
             ..Page::default()
         })
         .unwrap();
+    let closed = Page { url: "https://www.nutmeg.example/".into(), fetched: 1, closed: true, ..Page::default() };
+    store.add(&closed).unwrap();
     store.close().unwrap();
     clove_index::build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
     let index = dir.path().join("index");
@@ -258,4 +260,14 @@ async fn floods_are_stopped_for_one_visitor_only() {
     }
     assert!((5..=10).contains(&stopped), "{stopped}");
     assert_eq!(ask("2.2.2.2").await.unwrap().status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_site_that_we_could_not_read_says_so() {
+    let page = text(get("/search?q=nutmeg").await).await;
+    assert!(page.contains("Spice &lt;i&gt;from&lt;/i&gt; a seed. This site does not let Clove Search read its pages."));
+    assert!(page.contains("Its name comes from Wikipedia"));
+    assert_eq!(page.matches("does not let Clove Search read").count(), 1);
+    let answer = text(get("/api/search?q=nutmeg").await).await;
+    assert_eq!(answer.matches("\"unread\":true").count(), 1);
 }

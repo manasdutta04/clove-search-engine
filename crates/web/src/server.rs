@@ -352,6 +352,7 @@ async fn api(State(app): Shared, visitor: Visitor, InAddress(asked): Asking) -> 
                 "language": h.lang,
                 "published": h.published.map(|d| { let (y, m, d) = day::civil(d); format!("{y:04}-{m:02}-{d:02}") }),
                 "trackers": h.trackers,
+                "unread": h.closed,
                 "reasons": h.reasons.iter().map(|(why, by)| json!({ "why": why, "factor": by })).collect::<Vec<_>>(),
             })
         })
