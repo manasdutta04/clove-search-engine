@@ -1,0 +1,27 @@
+# Names of organisations whose own site is wanted. Written before the results were seen, never used to tune the ranking.
+# Some of these sites refuse the crawler, so only their address is known.
+#
+upsc => upsc.gov.in
+union public service commission => upsc.gov.in
+cbse => cbse.gov.in
+ndtv => ndtv.com
+mayo clinic => mayoclinic.org
+pf => epfo.gov.in epfindia.gov.in
+zanu pf => zanupf.org.zw
+new york times => nytimes.com
+fifa => fifa.com
+associated press => apnews.com
+usa today => usatoday.com
+variety magazine => variety.com
+government of canada => canada.ca
+united states navy => navy.mil
+npr => npr.org
+reserve bank of india => rbi.org.in
+isro => isro.gov.in
+nasa => nasa.gov
+world health organization => who.int
+unicef => unicef.org
+state bank of india => sbi.co.in onlinesbi.sbi sbi.bank.in
+indian railways => indianrailways.gov.in irctc.co.in
+election commission of india => eci.gov.in
+supreme court of india => sci.gov.in
