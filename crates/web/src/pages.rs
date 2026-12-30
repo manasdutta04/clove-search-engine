@@ -123,6 +123,7 @@ pub fn shortcuts(s: &Settings) -> Html {
                         ("12 * (3 + 4)", "A result, worked out here"),
                         ("10 km in miles", "The same amount in another unit"),
                         ("5 lakh in million", "The same with large numbers"),
+                        ("time in london", "What time it is there"),
                     ] { tr { td { code { (write) } } td { (find) } } }
                 }
             }

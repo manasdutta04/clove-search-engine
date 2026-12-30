@@ -1,6 +1,7 @@
-//! Instant answers. They are computed here, from the search alone.
+//! Instant answers. They are computed here, from the search and the clock alone.
 
-use crate::{calc, units};
+use crate::{calc, clock, units};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Answer {
@@ -22,6 +23,10 @@ pub fn answer(search: &str) -> Option<Answer> {
     }
     if let Some((from, to)) = units::convert(search) {
         return Some(make("Units", format!("{from} ="), to));
+    }
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    if let Some((question, time)) = clock::time(search, now) {
+        return Some(make("Time", question, time));
     }
     base(search).map(|(q, a)| make("Number systems", q, a)).or_else(|| colour(search))
 }
@@ -83,6 +88,7 @@ mod tests {
         assert_eq!(a("2 crore + 3 lakh"), "2,03,00,000");
         assert_eq!(a("2 million + 5"), "2,000,005");
         assert_eq!(a("5 lakh in million"), "0.5 million");
+        assert!(a("time in london").contains("day, "));
     }
 
     #[test]
