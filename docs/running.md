@@ -77,8 +77,28 @@ robots.txt, and each site is asked once. An icon takes about 1 KB. Without them,
 puts them into the index. Each takes about 13 KB. Only pictures under a free licence are taken, and the box
 shows who made each one. Articles about sex and gore get none.
 
+A person can give you a picture for the box about their own site. It is not taken from the site by itself:
+
+```
+clove-search photos --site https://annclove.example/ --file ann.jpg --author "Ann Clove"
+```
+
 Set `CRAWLER_CONTACT` to a page or an address where Wikimedia can reach you. It then allows 200 questions a
 minute instead of 10, which makes this about an hour instead of more than three. It can be stopped and goes on later.
+
+## Reading a few sites again
+
+A new crawl of a few small sites can go into the current index without building it again, also while the program
+answers searches:
+
+```
+clove-search crawl --folder data/again --seeds again.txt --only-seeds --pages-per-host 200
+clove-search refresh --crawl data/again
+```
+
+Start with an empty folder each time, because pages that are not in it are taken out of the index. If a site has less
+than half of its pages, or no front page, it is taken as broken and nothing changes. What other sites say about it
+stays as it was in the last whole index.
 
 ## On a small server
 

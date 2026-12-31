@@ -504,6 +504,7 @@ fn document(
         also: page.names.iter().filter(|_| !page.closed).map(|n| tokens::name(n)).filter(|n| !n.is_empty()).collect(),
         official: official(page),
         closed: page.closed,
+        person: page.person.clone().filter(|_| !quality::adult(page)),
     };
     let mut d = TantivyDocument::default();
     d.add_text(f.url, url.as_str());

@@ -2,7 +2,7 @@
 
 use clove_core::{
     address, day,
-    page::{Link, Page, Signals},
+    page::{Link, Page, Person, Signals},
 };
 use scraper::{ElementRef, Html, Node, Selector};
 use std::sync::LazyLock;
@@ -219,6 +219,7 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
         // A page may only speak for its own site.
         .filter(|c| address::site(c.host_str().unwrap_or("")) == host_site);
 
+    let person = Some(url).filter(|u| u.path() == "/" && u.query().is_none()).and_then(|u| owner(&doc, u));
     let declared = doc.root_element().attr("lang").unwrap_or("").get(..2).unwrap_or("").to_lowercase();
     let lang = language(&format!("{title}. {body}"), &declared);
     let description = if meta.description.is_empty() { meta.og_description } else { meta.description };
@@ -238,11 +239,65 @@ pub fn extract(html: &str, url: &Url, robots_header: &str, agent: &str) -> Extra
             closed: false,
             names: Vec::new(),
             mentions: 0,
+            person,
         },
         noindex,
         nofollow,
         canonical,
     }
+}
+
+/// The person whose site this is, from the data for machines (schema.org) on its front page. A page about
+/// several people is not the site of one of them.
+fn owner(doc: &Html, url: &Url) -> Option<Person> {
+    use serde_json::Value;
+    fn all(value: &Value, out: &mut Vec<Value>) {
+        match value {
+            Value::Array(list) => list.iter().for_each(|v| all(v, out)),
+            Value::Object(o) => {
+                let kind = o.get("@type");
+                let is = |v: &Value| v.as_str() == Some("Person");
+                if kind.is_some_and(|k| is(k) || k.as_array().is_some_and(|l| l.iter().any(is))) {
+                    out.push(value.clone());
+                }
+                // Only what the page itself is about, not the author of some article on it.
+                for key in ["@graph", "mainEntity"] {
+                    if let Some(inside) = o.get(key) {
+                        all(inside, out);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    for script in doc.select(selector!("script[type='application/ld+json']")) {
+        if let Ok(value) = serde_json::from_str(&script.text().collect::<String>()) {
+            all(&value, &mut found);
+        }
+    }
+    let text = |v: &Value, key: &str, max: usize| cut(&tidy(v.get(key).and_then(Value::as_str).unwrap_or("")), max);
+    let [one] = found.as_slice() else { return None };
+    let name = text(one, "name", 80);
+    let site = |u: &Url| address::site(u.host_str().unwrap_or("")).to_string();
+    let elsewhere =
+        one.get("url").and_then(Value::as_str).and_then(|u| Url::parse(u).ok()).is_some_and(|u| site(&u) != site(url));
+    if name.is_empty() || elsewhere {
+        return None;
+    }
+    let same = one.get("sameAs");
+    let same: Vec<&str> = match same {
+        Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).collect(),
+        Some(Value::String(link)) => vec![link],
+        _ => Vec::new(),
+    };
+    let mut links: Vec<String> = Vec::new();
+    for link in same.into_iter().filter_map(address::clean).map(String::from) {
+        if links.len() < 8 && !links.contains(&link) {
+            links.push(link);
+        }
+    }
+    Some(Person { name, work: text(one, "jobTitle", 100), text: text(one, "description", 500), links })
 }
 
 /// True for the pages that servers show to machines in place of the real one.
@@ -518,6 +573,26 @@ mod tests {
     fn canonical_only_inside_the_site() {
         assert_eq!(x("<link rel=canonical href='/real'>").canonical.unwrap().as_str(), "https://www.a.com/real");
         assert!(x("<link rel=canonical href='https://bank.com/'>").canonical.is_none());
+    }
+
+    #[test]
+    fn whose_site_it_is() {
+        let at = |address: &str, data: &str| {
+            let html = format!("<script type='application/ld+json'>{data}</script><p>Hello");
+            extract(&html, &Url::parse(address).unwrap(), "", "bot").page.person
+        };
+        let ann = r#"{"@type":"Person","name":" Ann  Clove ","jobTitle":"Cook","description":"Cooks.","url":"https://ann.example",
+            "sameAs":["https://github.com/ann","javascript:alert(1)","https://github.com/ann"]}"#;
+        let person = at("https://www.ann.example/", ann).unwrap();
+        assert_eq!((person.name.as_str(), person.work.as_str(), person.text.as_str()), ("Ann Clove", "Cook", "Cooks."));
+        assert_eq!(person.links, ["https://github.com/ann"]);
+        assert!(at("https://ann.example/", &format!(r#"{{"@graph":[{{"@type":"WebSite"}},{ann}]}}"#)).is_some());
+        // Not on other pages, not for another site, and not if there are several.
+        assert_eq!(at("https://ann.example/blog", ann), None);
+        assert_eq!(at("https://bob.example/", ann), None);
+        assert_eq!(at("https://ann.example/", &format!("[{ann},{ann}]")), None);
+        assert_eq!(at("https://ann.example/", r#"{"@type":"Article","author":{"@type":"Person","name":"Ann"}}"#), None);
+        assert_eq!(at("https://ann.example/", "{ no data"), None);
     }
 
     #[test]

@@ -88,6 +88,14 @@ they have only one word of the search. Its front page, and pages with "home" in 
 "Voter card" is taken as the Indian one, unless the search names another country. "PF" is taken as the provident
 fund if there is no other word that says what it is, so "zanu pf" finds the party.
 
+### The box about a person
+
+If no article has the name, the box can come from the person's own site. The front page has to describe one
+[schema.org Person](https://schema.org/Person) as JSON-LD, with a `name` and best also `jobTitle`, `description` and
+`sameAs` for profiles on other sites. The address has to have the same name, as `annclove.example` for Ann Clove, and the
+site has to be among the first three results. This works for everybody alike. The box says that the words come from the
+person's own site, because nobody has checked them. It does not change the order of the results.
+
 ### Sites that refuse the crawler
 
 Some servers answer the crawler with "403 Forbidden", so we have none of their pages. If a Wikipedia article names

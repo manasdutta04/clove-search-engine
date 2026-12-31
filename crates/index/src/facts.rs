@@ -35,6 +35,9 @@ pub struct Facts {
     /// The site refuses our crawler. Its name comes from the article about it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// Whose site this is, as its front page says.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person: Option<clove_core::page::Person>,
 }
 
 fn is_zero(n: &u32) -> bool {

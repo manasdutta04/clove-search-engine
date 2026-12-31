@@ -23,9 +23,20 @@ pub struct Args {
     /// A page or an e-mail address where Wikimedia can reach you. Their rules ask for it
     #[arg(long, env = "CRAWLER_CONTACT")]
     contact: Option<String>,
+    /// Add one picture for this site instead, given by its owner. Needs `--file` and `--author`
+    #[arg(long, requires_all = ["file", "author"])]
+    site: Option<url::Url>,
+    #[arg(long)]
+    file: Option<PathBuf>,
+    #[arg(long)]
+    author: Option<String>,
 }
 
 pub fn run(args: Args) -> Result<()> {
+    if let (Some(site), Some(file), Some(author)) = (&args.site, &args.file, &args.author) {
+        photos::add_own(&args.photos, site, author, &std::fs::read(file)?)?;
+        return add(&args.photos, &args.folder);
+    }
     let mut pages: Vec<(u32, String, String)> = Vec::new();
     for file in store::segments(&args.from.join("pages"))? {
         let fits = |p: &Page| p.mentions >= clove_index::search::KNOWN && photos::suits_everybody(p);

@@ -6,7 +6,7 @@ use axum::{
     http::{Request, StatusCode, header},
     response::Response,
 };
-use clove_core::page::{Link, Page};
+use clove_core::page::{Link, Page, Person};
 use clove_crawl::store::Store;
 use http_body_util::BodyExt;
 use std::sync::LazyLock;
@@ -44,6 +44,17 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
             ..Page::default()
         })
         .unwrap();
+    let ann = Person {
+        name: "Ann Clove".into(),
+        work: "Cook".into(),
+        text: "Cooks <b>well</b>.".into(),
+        links: vec!["https://github.com/ann".into(), "https://ann.social/me".into()],
+    };
+    for (url, person) in [("https://www.annclove.example/", &ann), ("https://liar.example/", &ann)] {
+        let page =
+            Page { url: url.into(), title: "Ann Clove".into(), body: url.into(), lang: "en".into(), ..Page::default() };
+        store.add(&Page { fetched: 1, person: Some(person.clone()), ..page }).unwrap();
+    }
     let closed = Page { url: "https://www.nutmeg.example/".into(), fetched: 1, closed: true, ..Page::default() };
     store.add(&closed).unwrap();
     store.close().unwrap();
@@ -260,6 +271,19 @@ async fn floods_are_stopped_for_one_visitor_only() {
     }
     assert!((5..=10).contains(&stopped), "{stopped}");
     assert_eq!(ask("2.2.2.2").await.unwrap().status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn people_have_a_box_from_their_own_site() {
+    let page = text(get("/search?q=ann+clove").await).await;
+    assert_eq!(page.matches("class=\"about\"").count(), 1);
+    assert!(page.contains("Cooks &lt;b&gt;well&lt;/b&gt;."));
+    assert!(page.contains("From annclove.example, the person's own site"));
+    assert!(page.contains(">GitHub</a>") && page.contains(">ann.social</a>"));
+    // The name in the address counts, not only the one on the page.
+    for other in ["liar", "ann", "cook"] {
+        assert!(!text(get(&format!("/search?q={other}")).await).await.contains("class=\"about\""), "{other}");
+    }
 }
 
 #[tokio::test]

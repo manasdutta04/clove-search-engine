@@ -33,6 +33,21 @@ pub struct Page {
     /// The server refused to show us this front page, so nothing but its address is known.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
+    /// Whose site this is, if its front page says so.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person: Option<Person>,
+}
+
+/// What somebody says about themselves on the front page of their own site.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Person {
+    pub name: String,
+    /// What they do, in a few words.
+    pub work: String,
+    pub text: String,
+    /// Their pages on other sites.
+    pub links: Vec<String>,
 }
 
 fn is_zero(n: &u32) -> bool {

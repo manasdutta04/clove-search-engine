@@ -216,6 +216,25 @@ fn without_escapes(text: &str) -> String {
     out
 }
 
+/// Adds a picture that its owner gave for their own site.
+pub fn add_own(folder: &Path, url: &Url, author: &str, picture: &[u8]) -> Result<()> {
+    let (jpeg, width, height) = small(picture)?;
+    let photo = Photo {
+        author: author.to_string(),
+        licence: "used with permission".into(),
+        page: url.to_string(),
+        width,
+        height,
+        ..Photo::default()
+    };
+    let line = Line { url: url.to_string(), photo: Some(photo), jpeg: STANDARD.encode(jpeg) };
+    std::fs::create_dir_all(folder)?;
+    let mut out = File::options().create(true).append(true).open(folder.join(NAME))?;
+    // The line before may be cut off.
+    out.write_all(format!("\n{}\n", serde_json::to_string(&line)?).as_bytes())?;
+    Ok(())
+}
+
 /// Asks for the articles that are not in the folder yet. Returns how many pictures were found.
 pub async fn collect(articles: Vec<Article>, folder: &Path, agent: &str) -> Result<usize> {
     let pause = if agent.contains("(+") { PAUSE_IF_KNOWN } else { PAUSE };

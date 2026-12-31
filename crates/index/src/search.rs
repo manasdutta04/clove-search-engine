@@ -97,7 +97,7 @@ pub struct Results {
     pub total: usize,
     pub more: bool,
     pub spelling: Option<String>,
-    /// What an encyclopedia says about the thing with this name.
+    /// What an encyclopedia says about the thing with this name, or a person on their own site.
     pub about: Option<About>,
 }
 
@@ -109,6 +109,10 @@ pub struct About {
     pub text: String,
     pub url: String,
     pub official: Option<String>,
+    /// The person says this on their own site. Nobody has checked it.
+    pub own: bool,
+    /// Their pages on other sites.
+    pub links: Vec<String>,
     pub photo: Option<clove_crawl::photos::Photo>,
 }
 
@@ -282,10 +286,11 @@ impl Searcher {
     /// Only if an article near the top has exactly this name. A guess would be worse than nothing.
     fn about(&self, found: &[Candidate], query: &Query) -> Option<About> {
         let name = tokens::name(&query.words.join(" "));
-        let c = found.iter().take(5).find(|c| {
+        let article = found.iter().take(5).find(|c| {
             let title = tokens::name(crate::suggest::title_name(&c.title));
             c.facts.mentions >= KNOWN && (title == name || c.facts.also.contains(&name))
-        })?;
+        });
+        let Some(c) = article else { return self.person(found, &name) };
         let text = self.texts.read(c.text_at).ok()?;
         Some(About {
             name: crate::suggest::title_name(&c.title).to_string(),
@@ -293,6 +298,24 @@ impl Searcher {
             text: snippet::shorten(text.lines().next()?, 420),
             url: c.url.to_string(),
             official: c.facts.official.clone(),
+            own: false,
+            links: Vec::new(),
+            photo: self.photos.get(c.url.as_str()),
+        })
+    }
+
+    /// The address has to have the name too: anybody can write any name on a page.
+    fn person(&self, found: &[Candidate], name: &str) -> Option<About> {
+        let mut near = found.iter().take(3).filter(|c| c.facts.home && is_name_of(&c.url, name));
+        let (c, person) = near.find_map(|c| Some((c, c.facts.person.as_ref()?)))?;
+        (tokens::name(&person.name) == name).then(|| About {
+            name: person.name.clone(),
+            kind: person.work.clone(),
+            text: snippet::shorten(if person.text.is_empty() { &c.description } else { &person.text }, 420),
+            url: c.url.to_string(),
+            official: None,
+            own: true,
+            links: person.links.clone(),
             photo: self.photos.get(c.url.as_str()),
         })
     }

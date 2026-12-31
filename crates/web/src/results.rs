@@ -130,6 +130,8 @@ fn answer_box(a: &Answer) -> Html {
 fn about_box(a: &About) -> Html {
     let site = a.official.as_ref().and_then(|o| url::Url::parse(o).ok());
     let host = site.as_ref().and_then(|u| u.host_str()).map(|h| h.trim_start_matches("www.").to_string());
+    let own = url::Url::parse(&a.url).ok().filter(|_| a.own);
+    let own = own.as_ref().and_then(|u| u.host_str()).map(|h| h.trim_start_matches("www."));
     html! {
         aside.about aria-label=(format!("About {}", a.name)) {
             @if let Some(p) = &a.photo { (photo(p)) }
@@ -137,18 +139,47 @@ fn about_box(a: &About) -> Html {
             @if !a.kind.is_empty() { p.kind { (a.kind) } }
             p.words { (a.text) }
             p.go {
-                a href=(a.url) rel="noreferrer noopener" { "Read more" }
+                a href=(a.url) rel="noreferrer noopener" { (own.unwrap_or("Read more")) }
+                @for link in &a.links { a href=(link) rel="noreferrer noopener" { (place(link)) } }
                 @if let (Some(site), Some(host)) = (&site, &host) {
                     a href=(site) rel="noreferrer noopener" { span.unseen { "Official site: " } (host) }
                 }
             }
             p.source {
-                "From " a href=(a.url) rel="noreferrer noopener" { "Wikipedia" } ", "
-                a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer noopener" { "CC BY-SA 4.0" }
+                @if let Some(host) = own {
+                    "From " (host) ", the person's own site"
+                } @else {
+                    "From " a href=(a.url) rel="noreferrer noopener" { "Wikipedia" } ", "
+                    a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noreferrer noopener" { "CC BY-SA 4.0" }
+                }
                 @if let Some(p) = &a.photo { (credit(p)) }
             }
         }
     }
+}
+
+/// `GitHub` for a page there, and the address for sites that are less known.
+fn place(link: &str) -> String {
+    let host = url::Url::parse(link).ok().and_then(|u| Some(u.host_str()?.trim_start_matches("www.").to_string()));
+    let host = host.unwrap_or_default();
+    let known = match host.as_str() {
+        "github.com" => "GitHub",
+        "gitlab.com" => "GitLab",
+        "linkedin.com" | "in.linkedin.com" => "LinkedIn",
+        "x.com" | "twitter.com" => "X",
+        "bsky.app" => "Bluesky",
+        "instagram.com" => "Instagram",
+        "facebook.com" => "Facebook",
+        "youtube.com" => "YouTube",
+        "medium.com" => "Medium",
+        "dev.to" => "DEV",
+        "huggingface.co" => "Hugging Face",
+        "peerlist.io" => "Peerlist",
+        "orcid.org" => "ORCID",
+        "scholar.google.com" => "Google Scholar",
+        _ => return host,
+    };
+    known.to_string()
 }
 
 /// A part of the page, like the icons. The words next to it say what it shows.
