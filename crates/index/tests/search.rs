@@ -2,7 +2,7 @@
 
 use clove_core::{
     day,
-    page::{Link, Page, Signals},
+    page::{Link, Page, Person, Signals},
     query::Query,
 };
 use clove_crawl::store::Store;
@@ -647,4 +647,47 @@ fn a_site_can_be_read_again_without_a_new_index() {
         Searcher::open(&folder).unwrap().search(&Query::parse("plumcake"), &Wishes::default()).unwrap().total,
         1
     );
+}
+
+#[test]
+fn questions_about_people_and_things() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = Store::open(&dir.path().join("pages")).unwrap();
+    let person = |url: &str, name: &str, also: &str| Page {
+        person: Some(Person { name: name.into(), also: vec![also.into()], ..Person::default() }),
+        ..page(url, &format!("{name} - Cook"), &format!("{name} cooks. I am {also}."), &[])
+    };
+    let article = |name: &str| Page {
+        mentions: 900,
+        ..page(
+            &format!("https://en.wikipedia.org/wiki/{name}"),
+            &format!("{name} - Wikipedia"),
+            &format!("{name} is known."),
+            &[],
+        )
+    };
+    store.add(&person("https://www.tarasdill.example/", "Taras Dill", "Taras")).unwrap();
+    store.add(&person("https://benoak.example/", "Ben Oak", "Ben")).unwrap();
+    store.add(&person("https://benelm.example/", "Ben Elm", "Ben")).unwrap();
+    store.add(&person("https://nutmegfan.example/", "Nutmeg Fan", "Nutmeg")).unwrap();
+    for name in ["Tara", "Nutmeg"] {
+        store.add(&article(name)).unwrap();
+    }
+    store.close().unwrap();
+    build::build(&[dir.path().join("pages")], &dir.path().join("index")).unwrap();
+    let searcher = Searcher::open(&dir.path().join("index")).unwrap();
+    let box_of = |search: &str| {
+        let found = searcher.search(&Query::parse(search), &Wishes::default()).unwrap();
+        found.about.map(|a| a.name)
+    };
+    let known = |name: &str| Some(name.to_string());
+    for search in ["taras dill", "who is taras dill?", "who is Taras", "tell me about taras dill"] {
+        assert_eq!(box_of(search), known("Taras Dill"), "{search}");
+    }
+    assert_eq!(box_of("who is tara"), known("Tara"));
+    // An article is better known, and with two people nobody can say who is meant.
+    assert_eq!(box_of("who is nutmeg"), known("Nutmeg"));
+    assert_eq!(box_of("what is nutmeg"), known("Nutmeg"));
+    assert_eq!(box_of("who is ben"), None);
+    assert_eq!(box_of("who is ben oak"), known("Ben Oak"));
 }

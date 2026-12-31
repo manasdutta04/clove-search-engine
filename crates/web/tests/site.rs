@@ -46,6 +46,7 @@ static FOLDER: LazyLock<tempfile::TempDir> = LazyLock::new(|| {
         .unwrap();
     let ann = Person {
         name: "Ann Clove".into(),
+        also: vec!["Ann".into()],
         work: "Cook".into(),
         text: "Cooks <b>well</b>.".into(),
         links: vec!["https://github.com/ann".into(), "https://ann.social/me".into()],
@@ -280,6 +281,9 @@ async fn people_have_a_box_from_their_own_site() {
     assert!(page.contains("Cooks &lt;b&gt;well&lt;/b&gt;."));
     assert!(page.contains("From annclove.example, the person's own site"));
     assert!(page.contains(">GitHub</a>") && page.contains(">ann.social</a>"));
+    assert!(text(get("/search?q=who+is+ann+clove%3F").await).await.contains("class=\"about\""));
+    // Two sites say this name, so nobody can know who is meant.
+    assert!(!text(get("/search?q=who+is+ann").await).await.contains("class=\"about\""));
     // The name in the address counts, not only the one on the page.
     for other in ["liar", "ann", "cook"] {
         assert!(!text(get(&format!("/search?q={other}")).await).await.contains("class=\"about\""), "{other}");

@@ -528,6 +528,11 @@ pub fn site_name(host: &str) -> String {
     tokens::name(&label.replace('-', ""))
 }
 
+/// How the index keeps the name of a person. No other name has a colon.
+pub fn person_key(name: &str) -> String {
+    format!("person:{}", tokens::plain(name).replace(|c: char| !c.is_alphanumeric(), ""))
+}
+
 /// All names of a site: `axis` and `axisbank` for `axis.bank.in`, where only banks can have a name.
 pub fn site_names(host: &str) -> Vec<String> {
     let site = address::site(host);
@@ -629,6 +634,11 @@ fn document(
     }
     if facts.home {
         site_names(host).iter().for_each(|name| d.add_text(f.names, name));
+    }
+    if let Some(person) = &facts.person {
+        // `cloves` is another name than `clove`, so these are not changed like the words of a text.
+        let names: HashSet<String> = person.also.iter().chain([&person.name]).map(|n| person_key(n)).collect();
+        names.iter().for_each(|name| d.add_text(f.names, name));
     }
     d.add_text(f.lang, &page.lang);
     d.add_bool(f.adult, quality::adult(page));

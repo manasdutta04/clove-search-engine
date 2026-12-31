@@ -43,6 +43,8 @@ pub struct Page {
 #[serde(default)]
 pub struct Person {
     pub name: String,
+    /// What else they are called, such as their first name.
+    pub also: Vec<String>,
     /// What they do, in a few words.
     pub work: String,
     pub text: String,

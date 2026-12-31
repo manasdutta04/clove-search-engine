@@ -28,7 +28,7 @@ pub fn normal(word: &str) -> String {
     out
 }
 
-fn plain(word: &str) -> String {
+pub(crate) fn plain(word: &str) -> String {
     let out: String = word.nfkd().filter(|c| !is_combining_mark(*c)).flat_map(char::to_lowercase).collect();
     out.replace('ß', "ss").replace('ø', "o").replace('æ', "ae").replace('ł', "l")
 }

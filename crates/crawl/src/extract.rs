@@ -285,19 +285,21 @@ fn owner(doc: &Html, url: &Url) -> Option<Person> {
     if name.is_empty() || elsewhere {
         return None;
     }
-    let same = one.get("sameAs");
-    let same: Vec<&str> = match same {
-        Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).collect(),
-        Some(Value::String(link)) => vec![link],
-        _ => Vec::new(),
+    let list = |key: &str| -> Vec<&str> {
+        match one.get(key) {
+            Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).collect(),
+            Some(Value::String(text)) => vec![text],
+            _ => Vec::new(),
+        }
     };
+    let also = list("alternateName").into_iter().map(|n| cut(&tidy(n), 80)).filter(|n| !n.is_empty()).take(8).collect();
     let mut links: Vec<String> = Vec::new();
-    for link in same.into_iter().filter_map(address::clean).map(String::from) {
+    for link in list("sameAs").into_iter().filter_map(address::clean).map(String::from) {
         if links.len() < 8 && !links.contains(&link) {
             links.push(link);
         }
     }
-    Some(Person { name, work: text(one, "jobTitle", 100), text: text(one, "description", 500), links })
+    Some(Person { name, also, work: text(one, "jobTitle", 100), text: text(one, "description", 500), links })
 }
 
 /// True for the pages that servers show to machines in place of the real one.
@@ -581,11 +583,12 @@ mod tests {
             let html = format!("<script type='application/ld+json'>{data}</script><p>Hello");
             extract(&html, &Url::parse(address).unwrap(), "", "bot").page.person
         };
-        let ann = r#"{"@type":"Person","name":" Ann  Clove ","jobTitle":"Cook","description":"Cooks.","url":"https://ann.example",
+        let ann = r#"{"@type":"Person","name":" Ann  Clove ","alternateName":["Ann","ann04"],"jobTitle":"Cook","description":"Cooks.","url":"https://ann.example",
             "sameAs":["https://github.com/ann","javascript:alert(1)","https://github.com/ann"]}"#;
         let person = at("https://www.ann.example/", ann).unwrap();
         assert_eq!((person.name.as_str(), person.work.as_str(), person.text.as_str()), ("Ann Clove", "Cook", "Cooks."));
         assert_eq!(person.links, ["https://github.com/ann"]);
+        assert_eq!(person.also, ["Ann", "ann04"]);
         assert!(at("https://ann.example/", &format!(r#"{{"@graph":[{{"@type":"WebSite"}},{ann}]}}"#)).is_some());
         // Not on other pages, not for another site, and not if there are several.
         assert_eq!(at("https://ann.example/blog", ann), None);

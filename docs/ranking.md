@@ -63,6 +63,7 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The official site of the thing with this name, as its Wikipedia article says | 2.2 |
 | The front page of the site with this name | 1.8 to 4.5 |
 | Another page of that site | up to 1.2 |
+| "Who is" with a name that only one person uses on their own site, and this is its front page | 6 |
 | The search is the name of a site with "login", "sign in", "net banking" or "website" after it, and this is the front page of that site | 1.5, times the factors for the name alone |
 | The share of the search that is in the title and the address, where rare words count more | 1 to 1.5 |
 | Misses a word of the search | 0.6 |
@@ -74,6 +75,8 @@ have the same shape. Language and topic play no part. See [farms.rs](../crates/i
 | The same, but the search names a country and the office is one of another country | 0.25 |
 | The same, but neither the site nor the title is about that country | 0.6 |
 | A translation, such as `/de/` or `de.example.org`, if the site also has an English page that fits. Not if the search has letters other than A to Z | 0.4 |
+
+"Who is", "what is" and "tell me about" before a name are also looked up without these words, and the better score counts.
 
 The front page of a site is the one at `/`. If we do not have that, a page such as `/in/en/` or `/home` in English takes
 its place. The name of a site is the last part of its address before the ending: `github` for `github.com`. For
@@ -93,7 +96,8 @@ fund if there is no other word that says what it is, so "zanu pf" finds the part
 If no article has the name, the box can come from the person's own site. The front page has to describe one
 [schema.org Person](https://schema.org/Person) as JSON-LD, with a `name` and best also `jobTitle`, `description` and
 `sameAs` for profiles on other sites. The address has to have the same name, as `annclove.example` for Ann Clove, and the
-site has to be among the first three results. This works for everybody alike. The box says that the words come from the
+site has to be among the first three results. "Who is Ann" also finds it, if Ann is an `alternateName` there, no known
+article has that name and nobody else in the index does. This works for everybody alike. The box says that the words come from the
 person's own site, because nobody has checked them. It does not change the order of the results.
 
 ### Sites that refuse the crawler

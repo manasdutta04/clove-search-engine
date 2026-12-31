@@ -151,6 +151,32 @@ pub fn offices(words: &[String]) -> Vec<&'static str> {
     out
 }
 
+/// `who is ann clove`, `what is a clove` and `tell me about cloves` ask for what the last words name. Also says
+/// whether that is a person. Takes the words as they were typed: `who's` and `Taras` are not plurals.
+pub fn asked_about(typed: &[String]) -> Option<(&[String], bool)> {
+    const STARTS: &[(&[&str], bool)] = &[
+        (&["who", "is"], true),
+        (&["who", "was"], true),
+        (&["whos"], true),
+        (&["who", "are"], false),
+        (&["what", "is"], false),
+        (&["what", "are"], false),
+        (&["what", "was"], false),
+        (&["whats"], false),
+        (&["tell", "me", "about"], false),
+        (&["about"], false),
+    ];
+    let words: Vec<String> =
+        typed.iter().map(|w| tokens::plain(w).replace(|c: char| !c.is_alphanumeric(), "")).collect();
+    let starts = |s: &[&str]| s.len() < words.len() && words.iter().zip(s).all(|(a, b)| a == b);
+    let (start, person) = STARTS.iter().find(|(s, _)| starts(s))?;
+    let mut from = start.len();
+    if from + 1 < words.len() && matches!(words[from].as_str(), "a" | "an" | "the") {
+        from += 1;
+    }
+    (words.len() - from <= 5 && !tokens::is_common(&words[from])).then_some((&typed[from..], *person))
+}
+
 /// Services whose official address only leads to a form for logging in, or shows an error, and the page to
 /// show for them instead. The name is written as in `tokens::name`.
 pub fn service_page(name: &str) -> Option<&'static str> {
@@ -364,6 +390,21 @@ mod tests {
             "id card",
         ] {
             assert_eq!(first(other), None, "{other}");
+        }
+    }
+
+    #[test]
+    fn questions_about_a_name() {
+        let about = |s: &str| {
+            let typed: Vec<String> = s.split(' ').map(String::from).collect();
+            asked_about(&typed).map(|(w, person)| (w.join(" "), person))
+        };
+        assert_eq!(about("Who is Ann Clove?"), Some(("Ann Clove?".into(), true)));
+        assert_eq!(about("who's ann"), Some(("ann".into(), true)));
+        assert_eq!(about("what is a clove"), Some(("clove".into(), false)));
+        assert_eq!(about("tell me about ann"), Some(("ann".into(), false)));
+        for other in ["who is", "ann clove", "what is", "who is who", "the who", "what is in a clove"] {
+            assert_eq!(about(other), None, "{other}");
         }
     }
 

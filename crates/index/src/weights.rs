@@ -69,6 +69,8 @@ weights! {
     also: 1.1,
     /// For the site that an article with the name names as the official one.
     official: 2.2,
+    /// For the site of the only person who goes by the name in `who is ann`.
+    only_person: 6.0,
     /// For the page of a service whose official address shows no page.
     service_page: 5.0,
     /// For the front page of the site in a search such as `irctc login`.

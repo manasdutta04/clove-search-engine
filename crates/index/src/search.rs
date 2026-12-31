@@ -28,7 +28,7 @@ use std::{
 };
 use tantivy::{
     DocId, Index, IndexReader, Score, SegmentReader, TantivyDocument, Term,
-    collector::{Count, TopDocs},
+    collector::{Count, DocSetCollector, TopDocs},
     query::{
         BooleanQuery, BoostQuery, ConstScoreQuery, DisjunctionMaxQuery, Occur, PhraseQuery, Query as Lookup,
         RangeQuery, TermQuery,
@@ -239,6 +239,19 @@ impl Searcher {
             self.order(&mut own, query, &words);
             found.extend(own);
         }
+        // `who is ann clove` wants the same as `ann clove`, and pages with such a title are good too.
+        let plain = query.sites.is_empty() && query.phrases.is_empty();
+        let asked = meaning::asked_about(&query.words).filter(|_| plain);
+        let topic = asked.map(|(name, _)| Query { words: name.to_vec(), ..query.clone() });
+        if let (Some((typed, person)), Some(topic)) = (asked, &topic) {
+            let name: Vec<String> = typed.iter().flat_map(|w| tokens::words(w)).collect();
+            let (mut own, _) = self.candidates(topic, &name, wishes, Look::All)?;
+            self.order(&mut own, topic, &name);
+            if person {
+                own.extend(self.only_person(topic, &name, &typed.concat(), wishes, &own)?);
+            }
+            found.extend(own);
+        }
         // `irctc login` is about a site. Its front page may be a form without the word `login`.
         if let Some(name) = meaning::site_to_visit(&words)
             && query.sites.is_empty()
@@ -259,7 +272,7 @@ impl Searcher {
         let total = total.max(found.len());
         let found = if query.sites.is_empty() { mix(found, self.weights.same_site) } else { found };
 
-        let about = if wishes.page == 0 { self.about(&found, query) } else { None };
+        let about = if wishes.page == 0 { self.about(&found, topic.as_ref().unwrap_or(query)) } else { None };
 
         let wanted: HashSet<String> =
             query.visible_words().iter().flat_map(|w| tokens::words(w)).filter(|w| !tokens::is_common(w)).collect();
@@ -283,9 +296,49 @@ impl Searcher {
         Ok(Results { hits, total, more, spelling, about })
     }
 
+    /// The front page of somebody who goes by this name, if the search is `who is ann`. Many people are called
+    /// Ann, so this is only for a name that no article has and only one person on their own site.
+    fn only_person(
+        &self,
+        topic: &Query,
+        name: &[String],
+        typed: &str,
+        wishes: &Wishes,
+        found: &[Candidate],
+    ) -> Result<Option<Candidate>> {
+        let key = crate::build::person_key(typed);
+        let known = |c: &Candidate| {
+            let title = crate::suggest::title_name(&c.title);
+            let short = title.split_once(" (").map_or(title, |t| t.0);
+            c.facts.mentions >= KNOWN && crate::build::person_key(short) == key
+        };
+        if found.iter().any(known) {
+            return Ok(None);
+        }
+        let searcher = self.reader.searcher();
+        let term = TermQuery::new(Term::from_field_text(self.fields.names, &key), IndexRecordOption::Basic);
+        let all = searcher.search(&term, &DocSetCollector)?;
+        let [at] = all.into_iter().collect::<Vec<_>>()[..] else { return Ok(None) };
+        let doc: TantivyDocument = searcher.doc(at)?;
+        let address = doc.get_first(self.fields.url).and_then(|v| v.as_str()).unwrap_or("").to_string();
+        let Some(host) = Url::parse(&address).ok().and_then(|u| Some(u.host_str()?.to_string())) else {
+            return Ok(None);
+        };
+        let there = Query { sites: vec![host], ..topic.clone() };
+        let (mut own, _) = self.candidates(&there, name, wishes, Look::All)?;
+        self.order(&mut own, &there, name);
+        Ok(own.into_iter().find(|c| c.url.as_str() == address).map(|mut c| {
+            c.factor(self.weights.only_person, PERSON);
+            c
+        }))
+    }
+
     /// Only if an article near the top has exactly this name. A guess would be worse than nothing.
     fn about(&self, found: &[Candidate], query: &Query) -> Option<About> {
         let name = tokens::name(&query.words.join(" "));
+        if found.first().is_some_and(|c| c.has(PERSON)) {
+            return self.person(found, &name);
+        }
         let article = found.iter().take(5).find(|c| {
             let title = tokens::name(crate::suggest::title_name(&c.title));
             c.facts.mentions >= KNOWN && (title == name || c.facts.also.contains(&name))
@@ -306,9 +359,9 @@ impl Searcher {
 
     /// The address has to have the name too: anybody can write any name on a page.
     fn person(&self, found: &[Candidate], name: &str) -> Option<About> {
-        let mut near = found.iter().take(3).filter(|c| c.facts.home && is_name_of(&c.url, name));
+        let mut near = found.iter().take(3).filter(|c| c.facts.home && (c.has(PERSON) || is_name_of(&c.url, name)));
         let (c, person) = near.find_map(|c| Some((c, c.facts.person.as_ref()?)))?;
-        (tokens::name(&person.name) == name).then(|| About {
+        (c.has(PERSON) || tokens::name(&person.name) == name).then(|| About {
             name: person.name.clone(),
             kind: person.work.clone(),
             text: snippet::shorten(if person.text.is_empty() { &c.description } else { &person.text }, 420),
@@ -631,6 +684,7 @@ impl Searcher {
 }
 
 const OFFICIAL: &str = "the official site, as an article with this name says";
+const PERSON: &str = "the site of the only person here who goes by this name";
 const SERVICE: &str = "the page of the service with this name";
 
 /// Articles with fewer links from others are not used to say what a name means.
