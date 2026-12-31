@@ -1,6 +1,7 @@
 //! The web server.
 
 use crate::{
+    events,
     limit::Limit,
     pages, results,
     wishes::{Asked, Settings},
@@ -279,8 +280,14 @@ impl Problem {
     }
 }
 
-async fn home(InAddress(asked): Asking) -> Html {
-    pages::home(&asked.settings())
+/// `/?day=2027-10-29` shows the front page of another day.
+#[derive(serde::Deserialize)]
+struct Day {
+    day: Option<String>,
+}
+
+async fn home(InAddress(asked): Asking, InAddress(day): InAddress<Day>) -> Html {
+    pages::home(&asked.settings(), events::asked(day.day.as_deref()))
 }
 
 async fn about(State(app): Shared, InAddress(asked): Asking) -> Html {

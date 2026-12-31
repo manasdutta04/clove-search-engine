@@ -97,6 +97,8 @@ async fn text(response: Response) -> String {
 
 const PAGES: &[&str] = &[
     "/",
+    "/?day=2027-01-01",
+    "/?day=2027-10-29",
     "/play",
     "/search?q=clove",
     "/search?q=nothinglikethis",
@@ -128,6 +130,30 @@ async fn icons_are_a_part_of_the_page() {
     // One for each site that has an icon. The others have a letter.
     assert_eq!(page.matches("data:image/png").count(), 1);
     assert!(page.contains(">S</span>"));
+}
+
+#[tokio::test]
+async fn some_days_have_a_drawing() {
+    let on = |day: &str| {
+        let address = format!("/?day={day}");
+        async move { text(get(&address).await).await }
+    };
+    assert!(on("2026-12-31").await.contains("Happy New Year 2027"));
+    for (day, greeting) in [
+        ("2027-01-26", "Happy Republic Day"),
+        ("2027-03-10", "Eid Mubarak"),
+        ("2027-03-22", "Happy Holi"),
+        ("2027-08-15", "Happy Independence Day"),
+        ("2027-10-29", "Happy Diwali"),
+        ("2027-12-25", "Merry Christmas"),
+    ] {
+        let page = on(day).await;
+        assert!(page.contains(greeting) && page.contains("href=\"/play\""), "{day}");
+    }
+    assert!(!on("2027-06-01").await.contains("class=\"event\""));
+    assert!(on("nonsense").await.contains("Clove"));
+    assert!(text(get("/play").await).await.contains("/game.js?v="));
+    assert!(!on("2027-06-01").await.contains("/game.js"));
 }
 
 #[tokio::test]

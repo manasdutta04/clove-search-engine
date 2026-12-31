@@ -1,6 +1,7 @@
 //! The front page and the pages that explain things.
 
 use crate::{
+    events::Event,
     view::{article, field, footer, gear, mark, page},
     wishes::Settings,
 };
@@ -8,7 +9,8 @@ use clove_core::{calc, day, shortcut};
 use clove_index::build::Stats;
 use maud::{Html, html};
 
-pub fn home(s: &Settings) -> Html {
+/// `today` is a day since 1970, for the drawings on some of them.
+pub fn home(s: &Settings, today: i64) -> Html {
     page(
         "Clove Search",
         "home",
@@ -19,7 +21,9 @@ pub fn home(s: &Settings) -> Html {
                 (gear(s))
             }
             main {
-                h1 { (mark()) span { "Clove" } span.unseen { " Search" } }
+                @if let Some(event) = Event::on(today) { (event.show(&s.link("/play", &[]))) } @else {
+                    h1 { (mark()) span { "Clove" } span.unseen { " Search" } }
+                }
                 (field("", s, true))
                 p.promise { "Private search from an index of its own. No AI, no account, no tracking." }
             }
