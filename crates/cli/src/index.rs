@@ -39,6 +39,22 @@ pub fn build(args: Build) -> Result<()> {
 }
 
 #[derive(clap::Args)]
+pub struct Refresh {
+    /// Folder of a new crawl of a few sites, whole and not going on from an older one
+    #[arg(long)]
+    crawl: PathBuf,
+    /// Folder of the index
+    #[arg(long, default_value = "data/index")]
+    folder: PathBuf,
+}
+
+pub fn refresh(args: Refresh) -> Result<()> {
+    let count = build::refresh(&args.crawl.join("pages"), &args.folder)?;
+    tracing::info!("{count} pages are up to date");
+    Ok(())
+}
+
+#[derive(clap::Args)]
 pub struct Find {
     /// What to look for
     #[arg(required = true)]

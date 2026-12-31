@@ -26,6 +26,13 @@ impl Writer {
         Ok(Writer { file: Mutex::new((BufWriter::new(File::create(folder.join(NAME))?), 0)) })
     }
 
+    /// Goes on after the texts that are there. Programs that have the file open can still read those.
+    pub fn append(folder: &Path) -> Result<Writer> {
+        let file = File::options().append(true).open(folder.join(NAME))?;
+        let end = file.metadata()?.len();
+        Ok(Writer { file: Mutex::new((BufWriter::new(file), end)) })
+    }
+
     /// Returns the place of the text, for `Texts::read`.
     pub fn add(&self, text: &str) -> Result<u64> {
         // Slow, so it happens before the lock.
@@ -91,5 +98,9 @@ mod tests {
             assert_eq!(file.read(*at).unwrap(), *text);
         }
         assert!(file.read(1 << 40).is_err());
+        let more = Writer::append(dir.path()).unwrap();
+        let at = more.add("later").unwrap();
+        more.finish().unwrap();
+        assert_eq!((file.read(at).unwrap(), file.read(places[2]).unwrap()), ("later".to_string(), texts[2].clone()));
     }
 }

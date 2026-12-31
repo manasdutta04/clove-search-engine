@@ -24,7 +24,12 @@ use std::{
     },
     time::{SystemTime, UNIX_EPOCH},
 };
-use tantivy::{Index, TantivyDocument};
+use tantivy::{
+    Index, TantivyDocument, Term,
+    collector::DocSetCollector,
+    query::TermQuery,
+    schema::{IndexRecordOption, Value},
+};
 use url::Url;
 
 pub(crate) fn hash(value: &str) -> u64 {
@@ -217,6 +222,87 @@ pub fn build(pages: &[PathBuf], folder: &Path) -> Result<Stats> {
     fs::rename(&part, folder.join("current"))?;
     remove_old(folder, &name);
     Ok(stats)
+}
+
+/// Puts a new visit to a few sites into the current index, without building it again. Their old pages go.
+/// Returns how many pages are new or were read again.
+///
+/// What other sites say about them stays as it was: only a whole build looks at all links.
+pub fn refresh(pages: &Path, folder: &Path) -> Result<usize> {
+    let files = store::segments(pages)?;
+    if files.is_empty() {
+        bail!("there are no pages in {}", pages.display());
+    }
+    let mut g = gather(&files, newest(&files)?)?;
+    let place = folder.join(fs::read_to_string(folder.join("current"))?.trim());
+    let index = Index::open_in_dir(&place)?;
+    schema::register(&index);
+    let (_, f) = schema::schema();
+
+    let mut fresh: HashMap<String, Vec<(Url, u64, Page)>> = HashMap::new();
+    for (number, file) in files.iter().enumerate() {
+        for (line, page) in store::read(file)?.enumerate() {
+            let Some(url) = address::clean(&page.url) else { continue };
+            let key = hash(&address::same_page_key(&url));
+            if g.is_newest(key, number as u32, line) && !page.closed {
+                fresh.entry(url.host_str().unwrap_or("").to_string()).or_default().push((url, key, page));
+            }
+        }
+    }
+
+    let searcher = index.reader()?.searcher();
+    let mut authority = HashMap::new();
+    let mut old = Vec::new();
+    fresh.retain(|host, new| {
+        let query = TermQuery::new(Term::from_field_text(f.sites, host), IndexRecordOption::Basic);
+        let mut known: Vec<(Url, Facts)> = Vec::new();
+        for at in searcher.search(&query, &DocSetCollector).into_iter().flatten() {
+            let Ok(doc) = searcher.doc::<TantivyDocument>(at) else { continue };
+            let text = |field| doc.get_first(field).and_then(|v| v.as_str()).unwrap_or("");
+            let Ok(url) = Url::parse(text(f.url)) else { continue };
+            if url.host_str() == Some(host) {
+                known.push((url, serde_json::from_str(text(f.facts)).unwrap_or_default()));
+            }
+        }
+        // A site that is broken today must not lose its pages.
+        if !new.iter().any(|(url, ..)| url.path() == "/") || new.len() * 2 < known.len() {
+            tracing::warn!("{host} has only {} of {} pages today, so nothing changes", new.len(), known.len());
+            return false;
+        }
+        for (url, facts) in known {
+            authority.insert(address::site(host).to_string(), facts.authority);
+            let called = facts.names.iter().flat_map(|(name, n)| vec![name.clone(); *n as usize]);
+            let votes = called.chain(std::iter::repeat(String::new())).take(facts.votes as usize);
+            let votes = votes.enumerate().map(|(n, text)| (text, n as u64)).collect();
+            g.anchors.insert(hash(&address::same_page_key(&url)), votes);
+            old.push(url);
+        }
+        true
+    });
+    if fresh.is_empty() {
+        return Ok(0);
+    }
+
+    // The programs that search see the change at once: they look for new parts of the index by themselves.
+    let mut writer = index.writer_with_num_threads::<TantivyDocument>(1, 20_000_000)?;
+    let texts = texts::Writer::append(&place)?;
+    for url in &old {
+        writer.delete_term(Term::from_field_text(f.url, url.as_str()));
+    }
+    let mut count = 0;
+    for (url, key, page) in fresh.values().flatten() {
+        writer.delete_term(Term::from_field_text(f.url, url.as_str()));
+        let (mut document, _) = document(page, url, *key, &g, &authority);
+        document.add_u64(f.text_at, texts.add(&page.body)?);
+        writer.add_document(document)?;
+        count += 1;
+    }
+    texts.finish()?;
+    writer.commit()?;
+    writer.wait_merging_threads()?;
+    // The files are not those of the build any more.
+    fs::write(place.join("refreshed"), "")?;
+    Ok(count)
 }
 
 /// Keeps the current index and the one before it, which a server may still have open.

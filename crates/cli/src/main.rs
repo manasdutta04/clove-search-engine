@@ -35,6 +35,8 @@ enum Command {
     Visit(visit::Args),
     /// Build a new index from the pages of a crawl, and switch to it.
     Index(index::Build),
+    /// Put a new crawl of a few sites into the current index, without building it again.
+    Refresh(index::Refresh),
     /// Search from the command line.
     Find(index::Find),
     /// Run the website.
@@ -59,6 +61,7 @@ fn main() -> Result<()> {
         Command::Photos(args) => photos::run(args),
         Command::Visit(args) => visit::run(args),
         Command::Index(args) => index::build(args),
+        Command::Refresh(args) => index::refresh(args),
         Command::Find(args) => index::find(args),
         Command::Serve(args) => serve::run(args),
         Command::Measure(args) => measure::run(args),

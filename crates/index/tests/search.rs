@@ -8,7 +8,7 @@ use clove_core::{
 use clove_crawl::store::Store;
 use clove_index::{
     build,
-    search::{Results, Safe, Searcher, Wishes},
+    search::{Hit, Results, Safe, Searcher, Wishes},
 };
 use std::sync::LazyLock;
 
@@ -586,4 +586,65 @@ fn a_site_is_found_by_its_name_and_what_to_do_there() {
     assert_eq!(first("pepper bank"), "https://www.pepper.bank.in/");
     assert_eq!(first("taxi"), "https://taxi.example/in/en/");
     assert_eq!(first("how to use the rail login"), "https://help.example/");
+}
+
+#[test]
+fn a_site_can_be_read_again_without_a_new_index() {
+    let dir = tempfile::tempdir().unwrap();
+    let crawl = |name: &str, pages: &[Page]| {
+        let mut store = Store::open(&dir.path().join(name)).unwrap();
+        pages.iter().for_each(|p| store.add(p).unwrap());
+        store.close().unwrap();
+        dir.path().join(name)
+    };
+    let links = [("https://www.ann.example/", "Ann the cook"), ("https://www.ann.example/old", "Old")];
+    let first = crawl(
+        "first",
+        &[
+            page("https://www.ann.example/", "Ann", "Ann bakes nutcake.", &[]),
+            page("https://www.ann.example/old", "Old recipes", "Recipes with turmeric.", &[]),
+            page("https://blog.ann.example/", "Blog of Ann", "Another host with saffron.", &[]),
+            page("https://one.example/", "One", "One about turmeric.", &links),
+            page("https://two.example/", "Two", "Two about nothing.", &links),
+        ],
+    );
+    let folder = dir.path().join("index");
+    build::build(&[first], &folder).unwrap();
+    // This one stays open, as on a server.
+    let searcher = Searcher::open(&folder).unwrap();
+    let find = |search: &str| searcher.search(&Query::parse(search), &Wishes::default()).unwrap().hits;
+    let urls = |search: &str| find(search).into_iter().map(|h| h.url).collect::<Vec<_>>();
+    let votes = |hits: &[Hit]| hits[0].reasons.iter().any(|r| r.0.starts_with("2 other sites link to this page"));
+    assert!(votes(&find("nutcake")));
+    assert_eq!(urls("turmeric").len(), 2);
+
+    let second = crawl(
+        "second",
+        &[
+            page("https://www.ann.example/", "Ann", "Ann bakes plumcake.", &[]),
+            page("https://www.ann.example/new", "New recipes", "Recipes with cardamom.", &[]),
+        ],
+    );
+    assert_eq!(build::refresh(&second, &folder).unwrap(), 2);
+    for _ in 0..100 {
+        if !urls("plumcake").is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+    let now = find("plumcake");
+    assert_eq!(now[0].url, "https://www.ann.example/");
+    assert!(votes(&now) && now[0].snippet.iter().any(|p| p.0.contains("plumcake")));
+    assert!(urls("nutcake").is_empty());
+    assert_eq!(urls("cardamom"), ["https://www.ann.example/new"]);
+    assert_eq!(urls("turmeric"), ["https://one.example/"]);
+    assert_eq!(urls("saffron"), ["https://blog.ann.example/"]);
+
+    // The site is broken: only one page without its front page.
+    let broken = crawl("broken", &[page("https://www.ann.example/new", "Error", "Try later.", &[])]);
+    assert_eq!(build::refresh(&broken, &folder).unwrap(), 0);
+    assert_eq!(
+        Searcher::open(&folder).unwrap().search(&Query::parse("plumcake"), &Wishes::default()).unwrap().total,
+        1
+    );
 }
