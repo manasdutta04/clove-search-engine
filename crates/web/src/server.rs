@@ -92,6 +92,7 @@ pub fn router(options: Options) -> Result<Router> {
         .route("/about", get(about))
         .route("/privacy", get(|a: Asking| async move { pages::privacy(&a.0.settings()) }))
         .route("/shortcuts", get(|a: Asking| async move { pages::shortcuts(&a.0.settings()) }))
+        .route("/play", get(|a: Asking| async move { pages::play(&a.0.settings()) }))
         .route("/settings", get(settings))
         .route("/add", get(add))
         .route("/opensearch.xml", get(opensearch))
@@ -104,6 +105,10 @@ pub fn router(options: Options) -> Result<Router> {
         .route(
             "/search.js",
             get(|| async { asset("text/javascript; charset=utf-8", include_bytes!("../assets/search.js")) }),
+        )
+        .route(
+            "/game.js",
+            get(|| async { asset("text/javascript; charset=utf-8", include_bytes!("../assets/game.js")) }),
         )
         .route("/logo.svg", get(|| async { asset("image/svg+xml", include_bytes!("../assets/logo.svg")) }))
         .route("/favicon.ico", get(|| async { asset("image/x-icon", include_bytes!("../assets/favicon.ico")) }))

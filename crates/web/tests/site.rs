@@ -97,6 +97,7 @@ async fn text(response: Response) -> String {
 
 const PAGES: &[&str] = &[
     "/",
+    "/play",
     "/search?q=clove",
     "/search?q=nothinglikethis",
     "/search?q=nutmeg",
@@ -152,6 +153,7 @@ async fn no_cookies_and_nothing_from_other_servers() {
         "/search?q=nutmeg",
         "/style.css",
         "/search.js",
+        "/game.js",
         "/suggest?q=cl",
         "/api/search?q=clove",
         "/opensearch.xml",

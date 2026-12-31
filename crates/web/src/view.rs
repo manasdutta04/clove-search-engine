@@ -10,7 +10,8 @@ use std::{
 /// Changes with the styles and scripts, so that a browser never uses old ones with a new page.
 static VERSION: LazyLock<String> = LazyLock::new(|| {
     let mut h = DefaultHasher::new();
-    (include_str!("../assets/style.css"), include_str!("../assets/search.js")).hash(&mut h);
+    [include_str!("../assets/style.css"), include_str!("../assets/search.js"), include_str!("../assets/game.js")]
+        .hash(&mut h);
     format!("{:08x}", h.finish() as u32)
 });
 
@@ -84,6 +85,7 @@ pub fn page(title: &str, class: &str, s: &Settings, inside: Html) -> Html {
                 link rel="icon" href="/logo.svg" type="image/svg+xml";
                 link rel="search" type="application/opensearchdescription+xml" title="Clove Search" href=(s.link("/opensearch.xml", &[]));
                 script src=(format!("/search.js?v={}", *VERSION)) defer {}
+                @if class == "play" { script src=(format!("/game.js?v={}", *VERSION)) defer {} }
             }
             body class=(class) { (inside) }
         }
@@ -106,7 +108,7 @@ pub fn footer(s: &Settings) -> Html {
     html! {
         footer {
             nav aria-label="About Clove Search" {
-                @for (path, name) in [("/about", "About"), ("/privacy", "Privacy"), ("/add", "Add to your browser"), ("/shortcuts", "Shortcuts"), ("/settings", "Settings")] {
+                @for (path, name) in [("/about", "About"), ("/privacy", "Privacy"), ("/add", "Add to your browser"), ("/shortcuts", "Shortcuts"), ("/play", "Game"), ("/settings", "Settings")] {
                     a href=(s.link(path, &[])) { (name) }
                 }
                 a href="https://github.com/manasdutta04/clove-search-engine" rel="noreferrer" { "Source code" }

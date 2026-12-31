@@ -28,6 +28,37 @@ pub fn home(s: &Settings) -> Html {
     )
 }
 
+/// The game has the whole window.
+pub fn play(s: &Settings) -> Html {
+    page(
+        "Clove Spin - Clove Search",
+        "play",
+        s,
+        html! {
+            header {
+                a.name href=(s.link("/", &[])) aria-label="Clove Search, front page" { (mark()) }
+                p.score { span { "Caught " b #points { "0" } } span { "Best " b #best { "0" } } }
+                (gear(s))
+            }
+            main {
+                canvas #game tabindex="0" role="img" aria-label="A clove with four petals, and drops that come towards it" {}
+                div #menu {
+                    div {
+                        h1 { "Clove Spin" }
+                        p #said role="status" { "Turn the clove. Catch each drop with the petal of its colour." }
+                    }
+                    div {
+                        button #start type="button" hidden { "Play" }
+                        p.touch { "Tap the left or right half to turn" }
+                        p.keys { "Arrow keys or space to turn" }
+                        noscript { p { "The game needs scripts. Everything else here works without them." } }
+                    }
+                }
+            }
+        },
+    )
+}
+
 pub fn about(s: &Settings, stats: &Stats) -> Html {
     let number = |n: usize| calc::show(n as f64);
     article(
